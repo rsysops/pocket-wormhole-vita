@@ -8,7 +8,6 @@
 //   the mods folder. Without mods, Datafile serves the vanilla files.
 // - Datafile.readImage: needs the renderer (TextureLoader, Image).
 // - Datafile.open: an InputStream over read()'s bytes. Callers use read().
-// - VanillaDatafile.createWithDefaultPath: needs MainGame.findFtlDat().
 //
 // FTL's ftl.dat is a "PKG" archive, all numbers big-endian:
 //   header (16 bytes): "PKG\n", u16 header size (16), u16 entry size (20),
@@ -77,6 +76,11 @@ public:
     // Opens and indexes the file; throws DatafileException if it can't.
     explicit VanillaDatafile(const std::string &underlyingFile);
     ~VanillaDatafile() override;
+
+    // Opens the ftl.dat that MainGame::findFtlDat() finds; throws
+    // DatafileException if it finds none, or if the file can't be read.
+    static std::unique_ptr<VanillaDatafile> createWithDefaultPath();
+
     VanillaDatafile(const VanillaDatafile &) = delete;
     VanillaDatafile &operator=(const VanillaDatafile &) = delete;
 

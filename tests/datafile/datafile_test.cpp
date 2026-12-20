@@ -1,12 +1,14 @@
 // Checks src/engine/Datafile on the PC: VanillaDatafile on small PKG
 // archives, good and broken, and Datafile over a vanilla archive held in
-// memory. Given a real ftl.dat, also reads every file of it and parses its
+// memory, and VanillaDatafile.createWithDefaultPath. Given a real ftl.dat, also reads every file of it and parses its
 // XML. Run it with tests/datafile/run.sh.
 #include "engine/Datafile.h"
+#include "engine/sys/PlatformSpecific.h"
 
 #include <chrono>
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
 #include <memory>
 #include <string>
 #include <vector>
@@ -189,6 +191,31 @@ private:
     std::string data_;
 };
 
+// createWithDefaultPath, in a base folder of its own
+void defaultPath(const std::string &dir) {
+    std::filesystem::path base = std::filesystem::path(dir) / "default";
+    std::filesystem::create_directories(base / "ProjectWormhole");
+    xftl::sys::PlatformSpecific::setBaseDir(base);
+
+    std::string error;
+    try {
+        VanillaDatafile::createWithDefaultPath();
+    } catch (const DatafileException &e) {
+        error = e.what();
+    }
+    check(error == "Datafile path not set!", "no ftl-path.txt: \"" + error + "\"");
+
+    std::string dat = write(base.string(), "ftl.dat", archive({{"data/blueprints.xml", "<FTL/>"}}));
+    write((base / "ProjectWormhole").string(), "ftl-path.txt", std::vector<uint8_t>(dat.begin(), dat.end()));
+    try {
+        std::unique_ptr<VanillaDatafile> vanilla = VanillaDatafile::createWithDefaultPath();
+        check(vanilla->getAllFiles().size() == 1 && vanilla->containsFile("data/blueprints.xml"),
+              "createWithDefaultPath opens ftl-path.txt's file");
+    } catch (const std::exception &e) {
+        check(false, std::string("createWithDefaultPath: ") + e.what());
+    }
+}
+
 void datafile() {
     auto vanilla = std::make_shared<MemoryDatafile>(std::vector<File>{
         {"data/blueprints.xml", "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<FTL>\n"
@@ -284,6 +311,7 @@ int main(int argc, char **argv) {
     vanillaGood(argv[1]);
     vanillaBroken(argv[1]);
     datafile();
+    defaultPath(argv[1]);
     if (argc > 2)
         real(argv[2]);
     return failures == 0 ? 0 : 1;

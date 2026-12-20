@@ -2,9 +2,13 @@
 
 #include <cerrno>
 #include <cstring>
+#include <filesystem>
+#include <optional>
 
 #include <fcntl.h>
 #include <unistd.h>
+
+#include "engine/game/MainGame.h"
 
 namespace xftl {
 
@@ -130,6 +134,13 @@ VanillaDatafile::VanillaDatafile(const std::string &underlyingFile) {
 VanillaDatafile::~VanillaDatafile() {
     if (fi_ >= 0)
         ::close(fi_);
+}
+
+std::unique_ptr<VanillaDatafile> VanillaDatafile::createWithDefaultPath() {
+    std::optional<std::filesystem::path> path = game::MainGame::findFtlDat();
+    if (!path)
+        fail("Datafile path not set!");
+    return std::make_unique<VanillaDatafile>(path->string());
 }
 
 const VanillaDatafile::Entry &VanillaDatafile::operator[](const std::string &name) const {

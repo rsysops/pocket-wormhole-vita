@@ -18,12 +18,14 @@
 
 #include <cstdarg>
 #include <memory>
+#include <optional>
 #include <cstdio>
 #include <filesystem>
 #include <string>
 #include <vector>
 
 #include "engine/Datafile.h"
+#include "engine/game/MainGame.h"
 #include "engine/sys/PlatformSpecific.h"
 #include "version.h"
 
@@ -74,7 +76,8 @@ bool exists(const char *path) {
 }
 
 // Logs the platform's paths and settings (sys/PlatformSpecific), and checks
-// std::filesystem on the Vita: nothing is created.
+// std::filesystem on the Vita. It creates nothing (findFtlDat, after it, may
+// create the save folder).
 void checkPlatform() {
     namespace fs = std::filesystem;
     xftl::sys::PlatformSpecific &platform = xftl::sys::PlatformSpecific::INSTANCE();
@@ -91,16 +94,45 @@ void checkPlatform() {
     logLine("std::filesystem: ftl.dat %s, save folder %s", dat ? "found" : "missing", saves ? "found" : "missing");
 }
 
+// The Vita's side of the Android app's MainActivity, which asks the user for
+// ftl.dat when the engine's MainGame::findFtlDat finds none, copies it, and
+// points ftl-path.txt at the copy. Here the user copies ftl.dat to
+// ux0:data/pocketwormhole/ instead, so when findFtlDat finds none but that
+// file is there, ftl-path.txt is pointed at it (the save folder is created
+// if needed). False when there's no ftl.dat; throws what findFtlDat throws.
+bool findFtlDat() {
+    xftl::sys::PlatformSpecific &platform = xftl::sys::PlatformSpecific::INSTANCE();
+    const std::string pathFile = platform.ftlDatPathFile().string();
+    if (std::optional<std::filesystem::path> path = xftl::game::MainGame::findFtlDat()) {
+        logLine("ftl.dat: %s, from %s", path->c_str(), pathFile.c_str());
+        return true;
+    }
+    if (!exists(FTL_DAT_PATH)) {
+        logLine("ftl.dat: missing (%s, and none in %s)", FTL_DAT_PATH, pathFile.c_str());
+        return false;
+    }
+
+    std::error_code ec;
+    std::filesystem::create_directories(platform.saveGamePath(), ec);
+    std::FILE *f = std::fopen(pathFile.c_str(), "wb");
+    bool written = f && std::fputs(FTL_DAT_PATH, f) >= 0;
+    if (f && std::fclose(f) != 0)
+        written = false;
+    if (written)
+        logLine("ftl.dat: %s, now written in %s", FTL_DAT_PATH, pathFile.c_str());
+    else
+        logLine("ftl.dat: can't write %s", pathFile.c_str());
+    return true;
+}
+
 enum class DataState { Read, Missing, Broken };
 
 DataState checkData() {
-    if (!exists(FTL_DAT_PATH)) {
-        logLine("ftl.dat: missing (%s)", FTL_DAT_PATH);
-        return DataState::Missing;
-    }
     try {
+        if (!findFtlDat())
+            return DataState::Missing;
         double start = seconds();
-        auto vanilla = std::make_shared<xftl::VanillaDatafile>(FTL_DAT_PATH);
+        std::shared_ptr<xftl::VanillaDatafile> vanilla = xftl::VanillaDatafile::createWithDefaultPath();
         xftl::Datafile df(vanilla);
         logLine("ftl.dat: %u files, indexed in %.0f ms", unsigned(df.getAllFiles().size()), (seconds() - start) * 1000);
 

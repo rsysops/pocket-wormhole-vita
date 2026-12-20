@@ -26,10 +26,9 @@ next. The parent's changes not ported yet are listed by
 
 ## Engine, in order
 
-1. Files: `Datafile.kt`, `FTLFile.kt` and `sys/PlatformSpecific.kt` are
-   ported (2026-12-20), but for `Datafile.readImage` (step 2) and mods
-   (later). Next: `MainGame.findFtlDat` for
-   `VanillaDatafile.createWithDefaultPath`
+1. Files: `Datafile.kt`, `FTLFile.kt`, `sys/PlatformSpecific.kt` and
+   `MainGame.findFtlDat` are ported (2026-12-20), but for
+   `Datafile.readImage` (step 2) and mods (later)
 2. Drawing: the renderer under `rendering/` on vitaGL, with the four shaders;
    showing one picture of `ftl.dat` at its size, then scaled to 960×544
 3. Text: `SILFontLoader.kt` and the fonts (`FontOverrideData.kt`)

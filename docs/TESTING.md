@@ -26,8 +26,8 @@ The last run each test passed in, filled in after each run (see
 
 | test | last pass | commit | build |
 |---|---|---|---|
-| T1 | 2026-12-20 | c9d0762-dirty | app |
-| T2 | 2026-12-20 | c9d0762-dirty | app |
+| T1 | 2026-12-20 | ca25451-dirty | app |
+| T2 | 2026-12-20 | ca25451-dirty | app |
 | T3 | 2026-12-20 | a177a60 | app |
 | T4 | 2026-12-20 | a177a60 | app |
 
@@ -70,7 +70,8 @@ The last run each test passed in, filled in after each run (see
    [   0.3xx] platform: profile ux0:data/pocketwormhole/ProjectWormhole/save-profile.xml
    [   0.3xx] platform: mods ux0:data/pocketwormhole/ProjectWormhole/mods, ftl.dat path file ux0:data/pocketwormhole/ProjectWormhole/ftl-path.txt, XML cache ux0:data/pocketwormhole/ProjectWormhole/mod-xml-cache
    [   0.3xx] platform: touch UI yes, save transfer no, running FTL none
-   [   0.4xx] std::filesystem: ftl.dat found, save folder missing
+   [   0.4xx] std::filesystem: ftl.dat found, save folder found
+   [   0.4xx] ftl.dat: ux0:data/pocketwormhole/ftl.dat, from ux0:data/pocketwormhole/ProjectWormhole/ftl-path.txt
    ...
    [   2.4xx] memory free: user 231424 KB, cdram 113664 KB, phycont 26624 KB
    [   3.8xx] vitaGL: ready in 13xx ms
@@ -79,9 +80,11 @@ The last run each test passed in, filled in after each run (see
 
    `<commit>` is the one the build was made from (`git log -1`). The
    `std::filesystem` line checks that it works on the Vita: `ftl.dat` is
-   `found` when it's there (`missing` in T2's amber case), and the save
-   folder stays `missing` until the game writes saves (the app creates
-   nothing).
+   `found` when it's there (`missing` in T2's amber case). On the app's
+   first start, the save folder is `missing`, and the next line is
+   `ftl.dat: ux0:data/pocketwormhole/ftl.dat, now written in
+   ux0:data/pocketwormhole/ProjectWormhole/ftl-path.txt`: the app creates
+   the folder and that file (240 ms on 2026-12-20, 18 ms on later starts).
 
 ### T2 the game's data
 
@@ -101,7 +104,8 @@ The last run each test passed in, filled in after each run (see
    run's report: several times these is a failure.
 3. Without it (rename it on the Vita to `ftl.dat.off`, asked first, and back
    afterwards, asked too): the screen is **amber** and the log says
-   `ftl.dat: missing (ux0:data/pocketwormhole/ftl.dat)`.
+   `ftl.dat: missing (ux0:data/pocketwormhole/ftl.dat, and none in
+   ux0:data/pocketwormhole/ProjectWormhole/ftl-path.txt)`.
 4. **Red** means the file is there but can't be read; the log says why.
 
 ### T3 input
@@ -146,6 +150,7 @@ The last run each test passed in, filled in after each run (see
 |---|---|
 | `src/engine/Datafile.*`, `third_party/pugixml/` | `tests/datafile/run.sh` (with `ftl.dat` too), then T2 |
 | `src/engine/sys/PlatformSpecific.*`, `src/engine/game/SaveProfile.h` | `tests/platformspecific/run.sh`, then T1 |
+| `src/engine/game/MainGame.*` | `tests/maingame/run.sh`, `tests/datafile/run.sh`, then T1 and T2 (the amber case too) |
 | `src/vita/main.cpp`, `CMakeLists.txt`, `vita/` | T1 to T4 |
 | `vita/sce_sys/` (pictures, LiveArea) | install the vpk again, and look at the bubble and the LiveArea: T1 |
 
@@ -156,8 +161,13 @@ The PC tests, run with no Vita:
 - `tests/datafile/run.sh [ftl.dat]`: the engine's `Datafile`.
   `VanillaDatafile` on small archives, good and broken; `Datafile` over an
   archive held in memory (lookups, `readString`, case-only duplicates,
-  `parseXML` and its errors). Given a real `ftl.dat`, it reads every file in
+  `parseXML` and its errors); `createWithDefaultPath`. Given a real `ftl.dat`, it reads every file in
   it and parses its XML (3219 files, 119 XML, about 80 ms to parse).
+- `tests/maingame/run.sh`: the engine's `MainGame::findFtlDat`, in a folder
+  of its own: `ftl-path.txt` missing (the placeholder), pointing to a file,
+  to nothing, to a folder, with whitespace around the path (as Java's
+  `String.strip()` removes it), unreadable, and the `XFTL_DATAFILE`
+  override.
 - `tests/platformspecific/run.sh`: the engine's `PlatformSpecific`.
   `VitaPlatform`'s paths on the Vita and after `setBaseDir`, and its
   settings (touch UI, no save transfer, no running FTL).

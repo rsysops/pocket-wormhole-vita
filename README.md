@@ -13,6 +13,9 @@ as the port's reference, and the parent project's updates keep coming in
 - **Installing:** the vpk with VitaShell. The app needs
   `ur0:data/libshacccg.suprx` (the shader compiler many ports ask for) and
   your own `ftl.dat` (FTL 1.6 or later) in `ux0:data/pocketwormhole/`.
+  On its first start the app writes that path in
+  `ux0:data/pocketwormhole/ProjectWormhole/ftl-path.txt`: to keep
+  `ftl.dat` elsewhere, write its path there instead.
 - **Testing:** [docs/TESTING.md](docs/TESTING.md); the layout:
   [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - **Third-party code** in the Vita port: [pugixml](https://pugixml.org)
