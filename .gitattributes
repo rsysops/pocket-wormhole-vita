@@ -11,3 +11,7 @@ gradlew text eol=lf
 *.font binary
 *.png binary
 *.svg text
+
+# Shell and Python scripts run in Linux and in the Docker image
+*.sh text eol=lf
+*.py text eol=lf

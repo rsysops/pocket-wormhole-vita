@@ -27,3 +27,10 @@ local.properties
 # OS cruft
 .DS_Store
 Thumbs.db
+
+# The game's data, never committed (it belongs to Subset Games: everyone
+# uses their own copy). The Vita build's build/ is ignored above.
+ftl.dat
+
+# Local settings of the vita-testing skill (IP, paths)
+.claude/vita-testing.md
