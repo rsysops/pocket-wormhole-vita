@@ -6,7 +6,9 @@ next. The parent's changes not ported yet are listed by
 
 ## Set-up
 
-* Run T1 to T4 on the Vita ([TESTING.md](TESTING.md)), and fill in "Last passes"
+* `vglInit` takes 4.7 to 4.8 s, at every start (2026-12-20, three starts):
+  find what it waits for (the fixed-function shaders' compiling?
+  `vglSetShaderCachePath` would keep them between starts)
 * Choose the XML library (pugixml, tinyxml2) and the image decoding (libpng)
 
 ## Engine, in order
@@ -29,3 +31,4 @@ next. The parent's changes not ported yet are listed by
 
 * Mods (`modding/`, `net/vhati/`)
 * The hangar's ship editor (`hangar/`, mouse-centric in the parent too)
+* Replace the App start screen background image & button image

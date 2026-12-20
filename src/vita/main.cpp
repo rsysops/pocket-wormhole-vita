@@ -40,7 +40,9 @@ FILE *logFile = nullptr;
 
 double seconds() { return sceKernelGetProcessTimeWide() / 1e6; }
 
-// One line, written through at once so that a crash or a kill keeps it
+// One line, written through at once so that a crash or a kill keeps it.
+// The Vita's C library knows no %zu (it printed "zu" on 2026-12-20) nor,
+// likely, %llu: cast sizes to unsigned and print them with %u.
 void logLine(const char *fmt, ...) {
     if (!logFile)
         return;
@@ -80,7 +82,7 @@ DataState checkData() {
         logLine("ftl.dat: can't read it: %s", dat.error().c_str());
         return DataState::Broken;
     }
-    logLine("ftl.dat: %zu files, indexed in %.0f ms", dat.entries().size(), (seconds() - start) * 1000);
+    logLine("ftl.dat: %u files, indexed in %.0f ms", unsigned(dat.entries().size()), (seconds() - start) * 1000);
 
     const ftldat::Entry *blueprints = dat.find("data/blueprints.xml");
     if (!blueprints) {

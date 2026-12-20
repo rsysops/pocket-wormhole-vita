@@ -52,16 +52,18 @@ def ship(draw, cx, cy, s):
     draw.ellipse((cx - s * 1.25, cy - s * 0.12, cx - s * 0.9, cy + s * 0.12), fill=(255, 160, 60))
 
 
-def picture(w, h, title_size, seed, title=True):
+def picture(w, h, title_size, seed, title=True, title_top=0.07):
     img = Image.new("RGB", (w, h), SPACE)
     d = ImageDraw.Draw(img)
     stars(d, w, h, w * h // 1800, seed)
     wormhole(d, w * 0.62, h * 0.5, min(w, h * 1.6) * 0.38)
     ship(d, w * 0.26, h * 0.55, min(w, h) * 0.09)
     if title:
+        # title_top: on the LiveArea page, the system's three icons cover the
+        # top 70 px of bg.png's middle (seen on 2026-12-20)
         f = font(title_size)
-        d.text((w * 0.05, h * 0.07), "POCKET WORMHOLE", font=f, fill=TEXT)
-        d.text((w * 0.05, h * 0.07 + title_size * 1.2), "PS Vita", font=font(title_size // 2), fill=GLOW)
+        d.text((w * 0.05, h * title_top), "POCKET WORMHOLE", font=f, fill=TEXT)
+        d.text((w * 0.05, h * title_top + title_size * 1.2), "PS Vita", font=font(title_size // 2), fill=GLOW)
     return img
 
 
@@ -83,5 +85,5 @@ def icon():
 
 save(icon(), "icon0.png")
 save(picture(960, 544, 56, 2), "pic0.png")
-save(picture(840, 500, 48, 3), "livearea/contents/bg.png")
+save(picture(840, 500, 48, 3, title_top=0.80), "livearea/contents/bg.png")
 save(picture(280, 158, 20, 4), "livearea/contents/startup.png")

@@ -26,10 +26,10 @@ The last run each test passed in, filled in after each run (see
 
 | test | last pass | commit | build |
 |---|---|---|---|
-| T1 | — | — | — |
-| T2 | — | — | — |
-| T3 | — | — | — |
-| T4 | — | — | — |
+| T1 | 2026-12-20 | a177a60 | app |
+| T2 | 2026-12-20 | a177a60-dirty | app |
+| T3 | 2026-12-20 | a177a60 | app |
+| T4 | 2026-12-20 | a177a60 | app |
 
 ## How to use it
 
@@ -113,6 +113,14 @@ The last run each test passed in, filled in after each run (see
 - The log's times start at a few milliseconds, not 0: they count from the
   process's start.
 - `fps` below 60 in the first line after a resume from the system's sleep.
+- `vitaGL: ready` about 5 s after the start, 4.7 to 4.8 s after the line
+  before it, at every start (2026-12-20; see TODO.md). The screen shows the
+  LiveArea's picture meanwhile.
+- With `vitactl stick`, the square drifts a little on the other axis: about
+  45 px down while pushed right for 1.5 s, 26 px left while pushed down for
+  1 s. The Vita's own left stick rests at about 121,136 (`vitactl status`),
+  and the round dead zone lets that through once the stick is pushed.
+- The `fps` line is 59.9 (2026-12-20).
 
 ## Which tests for which change
 
