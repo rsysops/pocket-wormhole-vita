@@ -1,0 +1,220 @@
+// Pocket Wormhole's first Vita app: a test of the chain (build, copy, start,
+// test) and of the parts the engine will use: vitaGL, the controls, the front
+// touch screen and the card. The engine's C++ port will take its place
+// (docs/TODO.md). What each part should show: docs/TESTING.md, T1 to T4.
+//
+// It writes ux0:data/pocketwormhole/log.txt, anew each run, and reads
+// ftl.dat from that folder. The screen:
+//   green  ftl.dat read             amber  no ftl.dat
+//   red    ftl.dat can't be read
+// A white square follows the left stick and jumps to a finger. START quits.
+#include <psp2/ctrl.h>
+#include <psp2/io/stat.h>
+#include <psp2/kernel/processmgr.h>
+#include <psp2/kernel/threadmgr.h>
+#include <psp2/touch.h>
+#include <vitaGL.h>
+
+#include <cstdarg>
+#include <cstdio>
+#include <string>
+#include <vector>
+
+#include "ftldat/ftldat.h"
+#include "version.h"
+
+namespace {
+
+const char *const DATA_DIR = "ux0:data/pocketwormhole";
+const char *const LOG_PATH = "ux0:data/pocketwormhole/log.txt";
+const char *const FTL_DAT_PATH = "ux0:data/pocketwormhole/ftl.dat";
+// vitaGL compiles its shaders with the system's shader compiler, which the
+// user extracts to one of these (the first is the usual place)
+const char *const SHACCCG_PATHS[] = {"ur0:data/libshacccg.suprx", "ur0:data/external/libshacccg.suprx"};
+
+const int SCREEN_W = 960;
+const int SCREEN_H = 544;
+const float SQUARE = 48.0f;
+
+FILE *logFile = nullptr;
+
+double seconds() { return sceKernelGetProcessTimeWide() / 1e6; }
+
+// One line, written through at once so that a crash or a kill keeps it
+void logLine(const char *fmt, ...) {
+    if (!logFile)
+        return;
+    std::fprintf(logFile, "[%8.3f] ", seconds());
+    va_list args;
+    va_start(args, fmt);
+    std::vfprintf(logFile, fmt, args);
+    va_end(args);
+    std::fputc('\n', logFile);
+    std::fflush(logFile);
+}
+
+bool exists(const char *path) {
+    SceIoStat st;
+    return sceIoGetstat(path, &st) >= 0;
+}
+
+[[noreturn]] void quit(int code) {
+    logLine("quit");
+    if (logFile)
+        std::fclose(logFile);
+    sceKernelExitProcess(code);
+    for (;;) {
+    }
+}
+
+enum class DataState { Read, Missing, Broken };
+
+DataState checkData() {
+    if (!exists(FTL_DAT_PATH)) {
+        logLine("ftl.dat: missing (%s)", FTL_DAT_PATH);
+        return DataState::Missing;
+    }
+    double start = seconds();
+    ftldat::Datafile dat;
+    if (!dat.open(FTL_DAT_PATH)) {
+        logLine("ftl.dat: can't read it: %s", dat.error().c_str());
+        return DataState::Broken;
+    }
+    logLine("ftl.dat: %zu files, indexed in %.0f ms", dat.entries().size(), (seconds() - start) * 1000);
+
+    const ftldat::Entry *blueprints = dat.find("data/blueprints.xml");
+    if (!blueprints) {
+        logLine("ftl.dat: no data/blueprints.xml");
+        return DataState::Broken;
+    }
+    std::vector<uint8_t> bytes;
+    start = seconds();
+    if (!dat.read(*blueprints, bytes)) {
+        logLine("ftl.dat: %s", dat.error().c_str());
+        return DataState::Broken;
+    }
+    logLine("ftl.dat: data/blueprints.xml, %u bytes, read in %.0f ms", blueprints->length, (seconds() - start) * 1000);
+    return DataState::Read;
+}
+
+struct Button {
+    unsigned mask;
+    const char *name;
+};
+
+const Button BUTTONS[] = {
+    {SCE_CTRL_CROSS, "CROSS"}, {SCE_CTRL_CIRCLE, "CIRCLE"}, {SCE_CTRL_SQUARE, "SQUARE"},
+    {SCE_CTRL_TRIANGLE, "TRIANGLE"}, {SCE_CTRL_UP, "UP"}, {SCE_CTRL_DOWN, "DOWN"},
+    {SCE_CTRL_LEFT, "LEFT"}, {SCE_CTRL_RIGHT, "RIGHT"}, {SCE_CTRL_LTRIGGER, "L"},
+    {SCE_CTRL_RTRIGGER, "R"}, {SCE_CTRL_SELECT, "SELECT"}, {SCE_CTRL_START, "START"},
+};
+
+void square(float x, float y) {
+    float h = SQUARE / 2;
+    glColor3f(1.0f, 1.0f, 1.0f);
+    glBegin(GL_TRIANGLE_FAN);
+    glVertex2f(x - h, y - h);
+    glVertex2f(x + h, y - h);
+    glVertex2f(x + h, y + h);
+    glVertex2f(x - h, y + h);
+    glEnd();
+}
+
+float clamp(float v, float lo, float hi) { return v < lo ? lo : v > hi ? hi : v; }
+
+} // namespace
+
+int main() {
+    sceIoMkdir(DATA_DIR, 0777);
+    logFile = std::fopen(LOG_PATH, "w");
+    logLine("Pocket Wormhole %s", PW_VERSION);
+
+    const char *shacccg = nullptr;
+    for (const char *path : SHACCCG_PATHS) {
+        if (exists(path)) {
+            shacccg = path;
+            break;
+        }
+    }
+    if (!shacccg) {
+        // Nothing can be drawn without it: say so in the log, then leave
+        logLine("libshacccg: missing (%s)", SHACCCG_PATHS[0]);
+        sceKernelDelayThread(5 * 1000 * 1000);
+        quit(1);
+    }
+    logLine("libshacccg: found (%s)", shacccg);
+
+    DataState data = checkData();
+
+    vglInit(0x100000);
+    logLine("vitaGL: ready");
+
+    sceCtrlSetSamplingMode(SCE_CTRL_MODE_ANALOG_WIDE);
+    sceTouchSetSamplingState(SCE_TOUCH_PORT_FRONT, SCE_TOUCH_SAMPLING_STATE_START);
+
+    glMatrixMode(GL_PROJECTION);
+    glLoadIdentity();
+    glOrthof(0, SCREEN_W, SCREEN_H, 0, -1, 1);
+    glMatrixMode(GL_MODELVIEW);
+    glLoadIdentity();
+
+    switch (data) {
+    case DataState::Read: glClearColor(0.10f, 0.50f, 0.20f, 1.0f); break;    // green
+    case DataState::Missing: glClearColor(0.80f, 0.50f, 0.05f, 1.0f); break; // amber
+    case DataState::Broken: glClearColor(0.70f, 0.10f, 0.10f, 1.0f); break;  // red
+    }
+
+    float x = SCREEN_W / 2.0f, y = SCREEN_H / 2.0f;
+    unsigned previous = 0;
+    bool touching = false;
+    unsigned frames = 0;
+    double fpsStart = seconds();
+
+    for (;;) {
+        SceCtrlData pad{};
+        sceCtrlPeekBufferPositive(0, &pad, 1);
+
+        unsigned pressed = pad.buttons & ~previous;
+        previous = pad.buttons;
+        for (const Button &b : BUTTONS) {
+            if (pressed & b.mask)
+                logLine("press %s", b.name);
+        }
+        if (pressed & SCE_CTRL_START)
+            quit(0);
+
+        // The left stick, with a dead zone around its centre
+        int dx = pad.lx - 128, dy = pad.ly - 128;
+        if (dx * dx + dy * dy > 30 * 30) {
+            x += dx / 128.0f * 8.0f;
+            y += dy / 128.0f * 8.0f;
+        }
+
+        // The front touch screen counts 1920x1088 for the 960x544 screen
+        SceTouchData touch{};
+        sceTouchPeek(SCE_TOUCH_PORT_FRONT, &touch, 1);
+        if (touch.reportNum > 0) {
+            x = touch.report[0].x / 2.0f;
+            y = touch.report[0].y / 2.0f;
+            if (!touching)
+                logLine("touch %.0f %.0f", x, y);
+        }
+        touching = touch.reportNum > 0;
+
+        x = clamp(x, SQUARE / 2, SCREEN_W - SQUARE / 2);
+        y = clamp(y, SQUARE / 2, SCREEN_H - SQUARE / 2);
+
+        glClear(GL_COLOR_BUFFER_BIT);
+        square(x, y);
+        vglSwapBuffers(GL_FALSE);
+
+        // The frame rate, every 10 s
+        frames++;
+        double now = seconds();
+        if (now - fpsStart >= 10.0) {
+            logLine("fps %.1f", frames / (now - fpsStart));
+            frames = 0;
+            fpsStart = now;
+        }
+    }
+}

@@ -1,0 +1,4 @@
+#pragma once
+
+// Written by CMake (CMakeLists.txt): the app's version and its commit.
+#define PW_VERSION "@GAME_VERSION@@GAME_VERSION_BUILD@"
