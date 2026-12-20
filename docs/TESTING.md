@@ -81,12 +81,15 @@ The last run each test passed in, filled in after each run (see
 
    ```
    ftl.dat: <N> files, indexed in <ms> ms
-   ftl.dat: data/blueprints.xml, <bytes> bytes, read in <ms> ms
+   ftl.dat: data/blueprints.xml parsed in <ms> ms: <FTL> with <E> elements
+   ftl.dat: <X> XML files (<KB> KB): read in <ms> ms, parsed in <ms> ms
    ```
 
-   With the Steam copy of FTL (build 4710954), N is 3219: the same as
-   `tests/ftldat/run.sh` gives for that file on the PC. Note the times in the
-   run's report.
+   With the Steam copy of FTL (build 4710954): N is 3219 (the same as
+   `tests/datafile/run.sh` gives for that file on the PC), E is 142, and X
+   is 119 (9566 KB). On 2026-12-20: indexed in 137 ms, `blueprints.xml` in
+   22 ms, the XML read in 1288 ms and parsed in 530 ms. Note the times in the
+   run's report: several times these is a failure.
 3. Without it (rename it on the Vita to `ftl.dat.off`, asked first, and back
    afterwards, asked too): the screen is **amber** and the log says
    `ftl.dat: missing (ux0:data/pocketwormhole/ftl.dat)`.
@@ -132,7 +135,7 @@ The last run each test passed in, filled in after each run (see
 
 | change | tests |
 |---|---|
-| `src/ftldat/` | `tests/ftldat/run.sh`, then T2 |
+| `src/engine/Datafile.*`, `third_party/pugixml/` | `tests/datafile/run.sh` (with `ftl.dat` too), then T2 |
 | `src/vita/main.cpp`, `CMakeLists.txt`, `vita/` | T1 to T4 |
 | `vita/sce_sys/` (pictures, LiveArea) | install the vpk again, and look at the bubble and the LiveArea: T1 |
 
@@ -140,5 +143,8 @@ The last run each test passed in, filled in after each run (see
 
 The PC tests, run with no Vita:
 
-- `tests/ftldat/run.sh [ftl.dat]`: the `ftl.dat` reader on small archives,
-  good and broken; given a real `ftl.dat`, it reads every file in it.
+- `tests/datafile/run.sh [ftl.dat]`: the engine's `Datafile`.
+  `VanillaDatafile` on small archives, good and broken; `Datafile` over an
+  archive held in memory (lookups, `readString`, case-only duplicates,
+  `parseXML` and its errors). Given a real `ftl.dat`, it reads every file in
+  it and parses its XML (3219 files, 119 XML, about 80 ms to parse).

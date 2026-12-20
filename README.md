@@ -15,6 +15,8 @@ as the port's reference, and the parent project's updates keep coming in
   your own `ftl.dat` (FTL 1.6 or later) in `ux0:data/pocketwormhole/`.
 - **Testing:** [docs/TESTING.md](docs/TESTING.md); the layout:
   [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+- **Third-party code** in the Vita port: [pugixml](https://pugixml.org)
+  (MIT licence), see [third_party/README.md](third_party/README.md).
 
 The rest of this file is the parent project's README, about the Android app.
 

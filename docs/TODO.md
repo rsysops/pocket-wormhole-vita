@@ -16,12 +16,20 @@ next. The parent's changes not ported yet are listed by
   * the engine must choose the pools' sizes: vitaGL takes all free memory
     but 16 MB (`vglInitExtended`'s threshold), which leaves the C++ heap only
     what newlib reserved
-* Choose the XML library (pugixml, tinyxml2) and the image decoding (libpng)
+* Choose the image decoding (libpng, in the SDK, is the likely one)
+* Reading `ftl.dat` (2026-12-20): `read()` reads the card at 7.4 MB/s, where
+  `fread()` gave 2.6 MB/s. The engine's other file reading (saves, the
+  profile, the log) must not use `fread()`/`fgets()` on big files either
+* `Datafile` takes 137 ms to open `ftl.dat`, 43 of them for its name maps
+  (`checkCase` and the files' list): fine for now, a place to look if the
+  start gets slow
 
 ## Engine, in order
 
-1. Files: the rest of `Datafile.kt` (`Datafile`: reading text, XML and images
-   out of `ftl.dat`), `FTLFile.kt`, `sys/PlatformSpecific.kt` (the Vita's paths)
+1. Files: `Datafile.kt` and `FTLFile.kt` are ported (2026-12-20), but for
+   `Datafile.readImage` (step 2) and mods (later). Next:
+   `sys/PlatformSpecific.kt` (the Vita's paths), then `MainGame.findFtlDat`
+   for `VanillaDatafile.createWithDefaultPath`
 2. Drawing: the renderer under `rendering/` on vitaGL, with the four shaders;
    showing one picture of `ftl.dat` at its size, then scaled to 960×544
 3. Text: `SILFontLoader.kt` and the fonts (`FontOverrideData.kt`)

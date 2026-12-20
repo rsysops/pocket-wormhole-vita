@@ -17,11 +17,12 @@
 #include <vitaGL.h>
 
 #include <cstdarg>
+#include <memory>
 #include <cstdio>
 #include <string>
 #include <vector>
 
-#include "ftldat/ftldat.h"
+#include "engine/Datafile.h"
 #include "version.h"
 
 namespace {
@@ -77,26 +78,51 @@ DataState checkData() {
         logLine("ftl.dat: missing (%s)", FTL_DAT_PATH);
         return DataState::Missing;
     }
-    double start = seconds();
-    ftldat::Datafile dat;
-    if (!dat.open(FTL_DAT_PATH)) {
-        logLine("ftl.dat: can't read it: %s", dat.error().c_str());
-        return DataState::Broken;
-    }
-    logLine("ftl.dat: %u files, indexed in %.0f ms", unsigned(dat.entries().size()), (seconds() - start) * 1000);
+    try {
+        double start = seconds();
+        auto vanilla = std::make_shared<xftl::VanillaDatafile>(FTL_DAT_PATH);
+        xftl::Datafile df(vanilla);
+        logLine("ftl.dat: %u files, indexed in %.0f ms", unsigned(df.getAllFiles().size()), (seconds() - start) * 1000);
 
-    const ftldat::Entry *blueprints = dat.find("data/blueprints.xml");
-    if (!blueprints) {
-        logLine("ftl.dat: no data/blueprints.xml");
+        const xftl::FTLFile *blueprints = df.getOrNull("data/blueprints.xml");
+        if (!blueprints) {
+            logLine("ftl.dat: no data/blueprints.xml");
+            return DataState::Broken;
+        }
+        start = seconds();
+        pugi::xml_document doc = df.parseXML(*blueprints);
+        unsigned elements = 0;
+        for (pugi::xml_node child : doc.document_element().children()) {
+            if (child.type() == pugi::node_element)
+                elements++;
+        }
+        logLine("ftl.dat: data/blueprints.xml parsed in %.0f ms: <%s> with %u elements", (seconds() - start) * 1000,
+                doc.document_element().name(), elements);
+
+        // Every XML file, to see how fast the Vita reads and parses them
+        // (the engine will parse a good part of them at start)
+        unsigned count = 0, kb = 0;
+        double readTime = 0, parseTime = 0;
+        for (const xftl::FTLFile *file : df.getAllFiles()) {
+            const std::string &name = file->name;
+            if (name.size() < 4 || name.compare(name.size() - 4, 4, ".xml") != 0)
+                continue;
+            double t0 = seconds();
+            std::vector<uint8_t> bytes = df.read(*file);
+            double t1 = seconds();
+            pugi::xml_document xml;
+            xml.load_buffer(bytes.data(), bytes.size());
+            parseTime += seconds() - t1;
+            readTime += t1 - t0;
+            kb += unsigned(bytes.size() / 1024);
+            count++;
+        }
+        logLine("ftl.dat: %u XML files (%u KB): read in %.0f ms, parsed in %.0f ms", count, kb, readTime * 1000,
+                parseTime * 1000);
+    } catch (const std::exception &e) {
+        logLine("ftl.dat: can't read it: %s", e.what());
         return DataState::Broken;
     }
-    std::vector<uint8_t> bytes;
-    start = seconds();
-    if (!dat.read(*blueprints, bytes)) {
-        logLine("ftl.dat: %s", dat.error().c_str());
-        return DataState::Broken;
-    }
-    logLine("ftl.dat: data/blueprints.xml, %u bytes, read in %.0f ms", blueprints->length, (seconds() - start) * 1000);
     return DataState::Read;
 }
 

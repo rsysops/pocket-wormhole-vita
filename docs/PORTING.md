@@ -21,12 +21,25 @@ merge, and what they change in the engine is ported by hand.
   conflicts. The one exception is the "PS Vita port" section at the top of
   `README.md`; the parent's text below it stays as it is.
 - **A C++ file says what it ports** in its first comment: the Kotlin/Java
-  file and class, as `src/ftldat/ftldat.h` does. Then it gets a row in
-  [the map](#the-map).
+  file and classes, as `src/engine/Datafile.h` does, and what of it isn't
+  ported yet. Then it gets a row in [the map](#the-map).
 - **The port follows the parent's structure:** a Kotlin file becomes one
   C++ file (`.h` + `.cpp`), in the same folder under `src/engine/` (for
   `xyz/znix/xftl/`). The names stay the parent's, in the same case. A fix
   in the parent is then easy to find in the C++ code, and easy to port.
+- **How Kotlin becomes C++** (the conventions so far):
+  - the package `xyz.znix.xftl` is the namespace `xftl` (a sub-package, a
+    namespace inside it), and files are included as `"engine/Datafile.h"`;
+  - what Kotlin throws (`check()`, `error()`, `IllegalArgumentException`)
+    is thrown as a C++ exception: `std::invalid_argument` for Kotlin's
+    `IllegalArgumentException`, a class of the file's own otherwise
+    (`DatafileException`). The port then reads like the Kotlin;
+  - `ByteArray` is `std::vector<uint8_t>`, `String` a UTF-8 `std::string`,
+    a nullable return a pointer (`getOrNull`);
+  - JDOM's `Document` and `Element` are pugixml's `xml_document` and
+    `xml_node` (`third_party/pugixml/`);
+  - an `InputStream` over bytes already read isn't ported: callers take the
+    bytes (`Datafile.read`).
 - **`UPSTREAM_PORTED`** holds the last parent commit the C++ code has
   caught up with: everything up to it is ported, or listed in
   [docs/TODO.md](TODO.md).
@@ -93,4 +106,5 @@ One row per ported file. The parent's path comes first, in backquotes, and
 
 | Parent | C++ | Ported | Notes |
 |---|---|---|---|
-| `app/src/main/java/xyz/znix/xftl/Datafile.kt` | `src/ftldat/ftldat.h`, `.cpp` | `VanillaDatafile` only | not yet `Datafile` (mods, XML, images) |
+| `app/src/main/java/xyz/znix/xftl/Datafile.kt` | `src/engine/Datafile.h`, `.cpp` | all but mods, `readImage`, `open`, `createWithDefaultPath` | reads with `read()`, not `fread()` (see the file); without mods, the vanilla files |
+| `app/src/main/java/xyz/znix/xftl/FTLFile.kt` | `src/engine/FTLFile.h` | all | |

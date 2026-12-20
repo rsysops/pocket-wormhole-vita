@@ -35,14 +35,19 @@ configure_file("${CMAKE_SOURCE_DIR}/src/vita/version.h.in"
 
 add_compile_options(-Wall -Wextra -O2 -g -mcpu=cortex-a9 -mfpu=neon)
 
-# The ftl.dat reader: portable C++, also built on the PC by tests/ftldat
-add_library(ftldat STATIC src/ftldat/ftldat.cpp)
-target_include_directories(ftldat PUBLIC src)
+# pugixml (third_party/pugixml), as it comes
+add_library(pugixml STATIC third_party/pugixml/pugixml.cpp)
+target_include_directories(pugixml PUBLIC third_party/pugixml)
+
+# The engine's port (src/engine): portable C++, also built on the PC by tests/
+add_library(engine STATIC src/engine/Datafile.cpp)
+target_include_directories(engine PUBLIC src)
+target_link_libraries(engine PUBLIC pugixml)
 
 add_executable(pocketwormhole src/vita/main.cpp)
 target_include_directories(pocketwormhole PRIVATE ${CMAKE_BINARY_DIR}/generated)
 target_link_libraries(pocketwormhole
-	ftldat
+	engine
 	vitaGL vitashark SceShaccCgExt taihen_stub SceShaccCg_stub mathneon
 	SceKernelDmacMgr_stub SceGxm_stub SceDisplay_stub SceCtrl_stub SceTouch_stub
 	SceCommonDialog_stub SceAppMgr_stub SceAppUtil_stub SceSysmodule_stub

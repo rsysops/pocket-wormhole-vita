@@ -21,10 +21,10 @@ followed: [PORTING.md](PORTING.md).
 | `CMakeLists.txt` | the Vita build |
 | `build.sh` | the Vita build's entry point (Docker): `./build.sh [clean]` |
 | `vita/` | Vita packaging: `Dockerfile`, `vita.cmake` (title ID `PWHL00001`), `sce_sys/` (icon, LiveArea) and `make-sce-sys.py`, which draws them |
-| `src/ftldat/` | the `ftl.dat` reader (portable C++) |
 | `src/vita/` | the Vita's entry point and platform code. For now: the test app |
-| `src/engine/` | the engine's C++ port, laid out like `xyz/znix/xftl/` (empty for now) |
-| `tests/` | PC tests, built with the PC's g++: `ftldat/` |
+| `src/engine/` | the engine's C++ port, laid out like `xyz/znix/xftl/`, portable C++. So far: `Datafile` (`ftl.dat` and its files, XML included) and `FTLFile` |
+| `third_party/` | libraries kept in the repository, as they come: `pugixml/` (XML, MIT licence); see its `README.md` |
+| `tests/` | PC tests, built with the PC's g++: `datafile/` |
 | `tools/` | `upstream-status.sh`: what the parent changed since `UPSTREAM_PORTED` |
 | `docs/` | this file, [PORTING.md](PORTING.md), [TESTING.md](TESTING.md), [TODO.md](TODO.md) |
 | `UPSTREAM_PORTED` | the last parent commit the C++ code has caught up with |
@@ -42,13 +42,13 @@ answers the same needs directly:
 | Sound | `SoftAL`: a software OpenAL mixing into an `AudioTrack` | the same mixer in C++ on a `sceAudioOut` thread, Ogg decoded with libvorbis (in the SDK) |
 | Input | `AndroidInput`: touch → mouse, long-press → right click | the front touch screen the same way, plus the buttons and sticks (a cursor, shortcuts) |
 | Files | the app's private storage | `ux0:data/pocketwormhole/` (`ftl.dat`, and the saves in `ProjectWormhole/`, the same names) |
-| XML | JDOM over Android's SAX parser | a small C++ XML library (to choose: pugixml or tinyxml2) |
+| XML | JDOM over Android's SAX parser | pugixml 1.16 (`third_party/pugixml/`): FTL's 119 XML files (9.3 MB) parse in 0.53 s on the Vita, 0.08 s on the PC |
 | Images | `PNGDecoder` | libpng (in the SDK) |
 
 ## The test app
 
 `src/vita/main.cpp`, until the engine replaces it: it logs to
-`ux0:data/pocketwormhole/log.txt`, checks `ur0:data/libshacccg.suprx`, indexes
-`ftl.dat`, and draws with vitaGL a colour for the data's state and a square
+`ux0:data/pocketwormhole/log.txt`, checks `ur0:data/libshacccg.suprx`, opens
+`ftl.dat` with the engine's `Datafile` and parses all its XML (timed), and draws with vitaGL a colour for the data's state and a square
 that the stick and the touch screen move. What it should show:
 [TESTING.md](TESTING.md), T1 to T4.
