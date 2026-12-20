@@ -19,10 +19,12 @@
 #include <cstdarg>
 #include <memory>
 #include <cstdio>
+#include <filesystem>
 #include <string>
 #include <vector>
 
 #include "engine/Datafile.h"
+#include "engine/sys/PlatformSpecific.h"
 #include "version.h"
 
 namespace {
@@ -69,6 +71,24 @@ bool exists(const char *path) {
     sceKernelExitProcess(code);
     for (;;) {
     }
+}
+
+// Logs the platform's paths and settings (sys/PlatformSpecific), and checks
+// std::filesystem on the Vita: nothing is created.
+void checkPlatform() {
+    namespace fs = std::filesystem;
+    xftl::sys::PlatformSpecific &platform = xftl::sys::PlatformSpecific::INSTANCE();
+    logLine("platform: save folder %s", platform.saveGamePath().c_str());
+    logLine("platform: profile %s", platform.saveProfilePath().c_str());
+    logLine("platform: mods %s, ftl.dat path file %s, XML cache %s", platform.modsDirectory().c_str(),
+            platform.ftlDatPathFile().c_str(), platform.xmlCacheDirectory().c_str());
+    logLine("platform: touch UI %s, save transfer %s, running FTL %s", platform.isTouchUi() ? "yes" : "no",
+            platform.saveTransfer() ? "yes" : "no", platform.findRunningInstanceDat() ? "found" : "none");
+
+    std::error_code ec;
+    bool dat = fs::exists(xftl::sys::VitaPlatform::instance().baseDir / "ftl.dat", ec);
+    bool saves = fs::exists(platform.saveGamePath(), ec);
+    logLine("std::filesystem: ftl.dat %s, save folder %s", dat ? "found" : "missing", saves ? "found" : "missing");
 }
 
 enum class DataState { Read, Missing, Broken };
@@ -173,6 +193,7 @@ int main() {
     }
     logLine("libshacccg: found (%s)", shacccg);
 
+    checkPlatform();
     DataState data = checkData();
 
     SceKernelFreeMemorySizeInfo mem{};

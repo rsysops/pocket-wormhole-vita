@@ -40,7 +40,7 @@ add_library(pugixml STATIC third_party/pugixml/pugixml.cpp)
 target_include_directories(pugixml PUBLIC third_party/pugixml)
 
 # The engine's port (src/engine): portable C++, also built on the PC by tests/
-add_library(engine STATIC src/engine/Datafile.cpp)
+add_library(engine STATIC src/engine/Datafile.cpp src/engine/sys/PlatformSpecific.cpp)
 target_include_directories(engine PUBLIC src)
 target_link_libraries(engine PUBLIC pugixml)
 

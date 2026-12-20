@@ -26,8 +26,8 @@ The last run each test passed in, filled in after each run (see
 
 | test | last pass | commit | build |
 |---|---|---|---|
-| T1 | 2026-12-20 | a177a60 | app |
-| T2 | 2026-12-20 | a177a60-dirty | app |
+| T1 | 2026-12-20 | c9d0762-dirty | app |
+| T2 | 2026-12-20 | c9d0762-dirty | app |
 | T3 | 2026-12-20 | a177a60 | app |
 | T4 | 2026-12-20 | a177a60 | app |
 
@@ -64,15 +64,24 @@ The last run each test passed in, filled in after each run (see
    middle. The log's first lines:
 
    ```
-   [   0.0xx] Pocket Wormhole 00.01 (<commit>)
-   [   0.0xx] libshacccg: found (ur0:data/libshacccg.suprx)
+   [   0.3xx] Pocket Wormhole 00.01 (<commit>)
+   [   0.3xx] libshacccg: found (ur0:data/libshacccg.suprx)
+   [   0.3xx] platform: save folder ux0:data/pocketwormhole/ProjectWormhole
+   [   0.3xx] platform: profile ux0:data/pocketwormhole/ProjectWormhole/save-profile.xml
+   [   0.3xx] platform: mods ux0:data/pocketwormhole/ProjectWormhole/mods, ftl.dat path file ux0:data/pocketwormhole/ProjectWormhole/ftl-path.txt, XML cache ux0:data/pocketwormhole/ProjectWormhole/mod-xml-cache
+   [   0.3xx] platform: touch UI yes, save transfer no, running FTL none
+   [   0.4xx] std::filesystem: ftl.dat found, save folder missing
    ...
-   [   0.5xx] memory free: user 231424 KB, cdram 113664 KB, phycont 26624 KB
-   [   1.8xx] vitaGL: ready in 13xx ms
-   [   2.8xx] first frame
+   [   2.4xx] memory free: user 231424 KB, cdram 113664 KB, phycont 26624 KB
+   [   3.8xx] vitaGL: ready in 13xx ms
+   [   4.9xx] first frame
    ```
 
-   `<commit>` is the one the build was made from (`git log -1`).
+   `<commit>` is the one the build was made from (`git log -1`). The
+   `std::filesystem` line checks that it works on the Vita: `ftl.dat` is
+   `found` when it's there (`missing` in T2's amber case), and the save
+   folder stays `missing` until the game writes saves (the app creates
+   nothing).
 
 ### T2 the game's data
 
@@ -136,6 +145,7 @@ The last run each test passed in, filled in after each run (see
 | change | tests |
 |---|---|
 | `src/engine/Datafile.*`, `third_party/pugixml/` | `tests/datafile/run.sh` (with `ftl.dat` too), then T2 |
+| `src/engine/sys/PlatformSpecific.*`, `src/engine/game/SaveProfile.h` | `tests/platformspecific/run.sh`, then T1 |
 | `src/vita/main.cpp`, `CMakeLists.txt`, `vita/` | T1 to T4 |
 | `vita/sce_sys/` (pictures, LiveArea) | install the vpk again, and look at the bubble and the LiveArea: T1 |
 
@@ -148,3 +158,6 @@ The PC tests, run with no Vita:
   archive held in memory (lookups, `readString`, case-only duplicates,
   `parseXML` and its errors). Given a real `ftl.dat`, it reads every file in
   it and parses its XML (3219 files, 119 XML, about 80 ms to parse).
+- `tests/platformspecific/run.sh`: the engine's `PlatformSpecific`.
+  `VitaPlatform`'s paths on the Vita and after `setBaseDir`, and its
+  settings (touch UI, no save transfer, no running FTL).

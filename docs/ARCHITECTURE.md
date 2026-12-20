@@ -22,7 +22,7 @@ followed: [PORTING.md](PORTING.md).
 | `build.sh` | the Vita build's entry point (Docker): `./build.sh [clean]` |
 | `vita/` | Vita packaging: `Dockerfile`, `vita.cmake` (title ID `PWHL00001`), `sce_sys/` (icon, LiveArea) and `make-sce-sys.py`, which draws them |
 | `src/vita/` | the Vita's entry point and platform code. For now: the test app |
-| `src/engine/` | the engine's C++ port, laid out like `xyz/znix/xftl/`, portable C++. So far: `Datafile` (`ftl.dat` and its files, XML included) and `FTLFile` |
+| `src/engine/` | the engine's C++ port, laid out like `xyz/znix/xftl/`, portable C++. So far: `Datafile` (`ftl.dat` and its files, XML included), `FTLFile`, and `sys/PlatformSpecific` (the Vita's paths: `VitaPlatform`) |
 | `third_party/` | libraries kept in the repository, as they come: `pugixml/` (XML, MIT licence); see its `README.md` |
 | `tests/` | PC tests, built with the PC's g++: `datafile/` |
 | `tools/` | `upstream-status.sh`: what the parent changed since `UPSTREAM_PORTED` |
@@ -48,7 +48,7 @@ answers the same needs directly:
 ## The test app
 
 `src/vita/main.cpp`, until the engine replaces it: it logs to
-`ux0:data/pocketwormhole/log.txt`, checks `ur0:data/libshacccg.suprx`, opens
+`ux0:data/pocketwormhole/log.txt`, checks `ur0:data/libshacccg.suprx`, logs the platform's paths, opens
 `ftl.dat` with the engine's `Datafile` and parses all its XML (timed), and draws with vitaGL a colour for the data's state and a square
 that the stick and the touch screen move. What it should show:
 [TESTING.md](TESTING.md), T1 to T4.

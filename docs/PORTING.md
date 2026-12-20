@@ -35,7 +35,15 @@ merge, and what they change in the engine is ported by hand.
     `IllegalArgumentException`, a class of the file's own otherwise
     (`DatafileException`). The port then reads like the Kotlin;
   - `ByteArray` is `std::vector<uint8_t>`, `String` a UTF-8 `std::string`,
-    a nullable return a pointer (`getOrNull`);
+    a nullable object a pointer (`getOrNull`, `saveTransfer`), a nullable
+    value a `std::optional` (`findRunningInstanceDat`);
+  - `java.nio.file.Path` is `std::filesystem::path` (it works on the Vita,
+    with `ux0:` paths);
+  - a Kotlin property is a getter of the same name (`saveGamePath()`); an
+    interface, an abstract class; an `object`, a class with one static
+    instance (`VitaPlatform::instance()`), and a companion object's members
+    are static (`PlatformSpecific::INSTANCE()`);
+  - a lambda parameter is a `std::function`;
   - JDOM's `Document` and `Element` are pugixml's `xml_document` and
     `xml_node` (`third_party/pugixml/`);
   - an `InputStream` over bytes already read isn't ported: callers take the
@@ -108,3 +116,5 @@ One row per ported file. The parent's path comes first, in backquotes, and
 |---|---|---|---|
 | `app/src/main/java/xyz/znix/xftl/Datafile.kt` | `src/engine/Datafile.h`, `.cpp` | all but mods, `readImage`, `open`, `createWithDefaultPath` | reads with `read()`, not `fread()` (see the file); without mods, the vanilla files |
 | `app/src/main/java/xyz/znix/xftl/FTLFile.kt` | `src/engine/FTLFile.h` | all | |
+| `app/src/main/java/xyz/znix/xftl/game/SaveProfile.kt` | `src/engine/game/SaveProfile.h` | `PROFILE_NAME` only | |
+| `app/src/main/java/xyz/znix/xftl/sys/PlatformSpecific.kt` | `src/engine/sys/PlatformSpecific.h`, `.cpp` | all | `AndroidPlatform` becomes `VitaPlatform`: base folder `ux0:data/pocketwormhole`, touch UI, no `saveTransfer` (the save folder is reachable as it is) |
