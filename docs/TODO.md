@@ -6,9 +6,16 @@ next. The parent's changes not ported yet are listed by
 
 ## Set-up
 
-* `vglInit` takes 4.7 to 4.8 s, at every start (2026-12-20, three starts):
-  find what it waits for (the fixed-function shaders' compiling?
-  `vglSetShaderCachePath` would keep them between starts)
+* vitaGL's start (2026-12-20): `vglInit` took 4.7 s, 3.4 s of it the kernel
+  clearing its 200 MB uncached RAM pool (a probe: 200 MB uncached 3356 ms,
+  cached 319 ms). With `vglUseCachedMem` it's 1.33 s. Left:
+  * about 1 s of `vglInit` not measured apart (the CDRAM and phycont pools,
+    loading libshacccg): time it if the start matters again
+  * vitaGL's splash adds 1 s before the first frame; without it, vitaGL
+    would have to be built here with `NO_SPLASHSCREEN=1` (its README)
+  * the engine must choose the pools' sizes: vitaGL takes all free memory
+    but 16 MB (`vglInitExtended`'s threshold), which leaves the C++ heap only
+    what newlib reserved
 * Choose the XML library (pugixml, tinyxml2) and the image decoding (libpng)
 
 ## Engine, in order

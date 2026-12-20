@@ -11,6 +11,7 @@
 #include <psp2/ctrl.h>
 #include <psp2/io/stat.h>
 #include <psp2/kernel/processmgr.h>
+#include <psp2/kernel/sysmem.h>
 #include <psp2/kernel/threadmgr.h>
 #include <psp2/touch.h>
 #include <vitaGL.h>
@@ -148,8 +149,21 @@ int main() {
 
     DataState data = checkData();
 
-    vglInit(0x100000);
-    logLine("vitaGL: ready");
+    SceKernelFreeMemorySizeInfo mem{};
+    mem.size = sizeof mem;
+    sceKernelGetFreeMemorySize(&mem);
+    logLine("memory free: user %u KB, cdram %u KB, phycont %u KB", unsigned(mem.size_user) / 1024,
+            unsigned(mem.size_cdram) / 1024, unsigned(mem.size_phycont) / 1024);
+
+    // vitaGL takes all free memory but 16 MB for its pools. Cached, they
+    // take 0.3 s to allocate; uncached (its default), the kernel clears
+    // them at a tenth of the speed: 3.4 s for 200 MB (measured on
+    // 2026-12-20, docs/TODO.md). No multisampling: plain vglInit asks for
+    // 4x, which a 2D game doesn't need.
+    double glStart = seconds();
+    vglUseCachedMem(GL_TRUE);
+    vglInitExtended(0x100000, SCREEN_W, SCREEN_H, 0x1000000, SCE_GXM_MULTISAMPLE_NONE);
+    logLine("vitaGL: ready in %.0f ms", (seconds() - glStart) * 1000);
 
     sceCtrlSetSamplingMode(SCE_CTRL_MODE_ANALOG_WIDE);
     sceTouchSetSamplingState(SCE_TOUCH_PORT_FRONT, SCE_TOUCH_SAMPLING_STATE_START);
@@ -170,6 +184,7 @@ int main() {
     unsigned previous = 0;
     bool touching = false;
     unsigned frames = 0;
+    bool shown = false;
     double fpsStart = seconds();
 
     for (;;) {
@@ -209,6 +224,11 @@ int main() {
         glClear(GL_COLOR_BUFFER_BIT);
         square(x, y);
         vglSwapBuffers(GL_FALSE);
+        // The first frame waits for vitaGL's splash screen to fade out (1 s)
+        if (!shown) {
+            logLine("first frame");
+            shown = true;
+        }
 
         // The frame rate, every 10 s
         frames++;
