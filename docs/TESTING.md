@@ -1,0 +1,130 @@
+# Testing on the Vita
+
+What to check on a real Vita, by hand or by Claude with `vitactl` (the
+`vita-testing` skill: buttons, touch, shots, and the files the app writes).
+For now the app is the test app of `src/vita/main.cpp`, which checks the
+build and copy chain and the parts the engine will use. The engine's tests
+come with the engine.
+
+The PC tests in `tests/` check the code that runs on a PC; see
+[Not covered here](#not-covered-here).
+
+## Contents
+
+- [Last passes](#last-passes)
+- [How to use it](#how-to-use-it)
+- [Before you start](#before-you-start)
+- [T: the test app](#t-the-test-app)
+- [Normal, not failures](#normal-not-failures)
+- [Which tests for which change](#which-tests-for-which-change)
+- [Not covered here](#not-covered-here)
+
+## Last passes
+
+The last run each test passed in, filled in after each run (see
+[How to use it](#how-to-use-it)). "—": no pass recorded yet.
+
+| test | last pass | commit | build |
+|---|---|---|---|
+| T1 | — | — | — |
+| T2 | — | — | — |
+| T3 | — | — | — |
+| T4 | — | — | — |
+
+## How to use it
+
+- After a change, run the tests [Which tests for which change](#which-tests-for-which-change)
+  names; before a release, all of them.
+- Each test says what to do and what passing looks like. Anything else is a
+  failure, unless [Normal, not failures](#normal-not-failures) lists it.
+- After a run, write each passed test's date, the short commit from the log's
+  first line (with `-dirty` if it has it) and the build (`app`) in
+  [Last passes](#last-passes).
+
+## Before you start
+
+- The app is installed (`ux0:app/PWHL00001/`): from `build/pocketwormhole.vpk`
+  the first time (VitaShell, × on it in `ux0:downloads/`), then by copying
+  `build/pocketwormhole.self` over `ux0:app/PWHL00001/eboot.bin`.
+- `ur0:data/libshacccg.suprx` is on the Vita: the shader compiler vitaGL
+  needs, the one many ports ask for (System Shock's GPU renderer uses it
+  too).
+- For T2: `ftl.dat` from your copy of FTL (1.6 or later: Steam, GOG or
+  Humble; about 280 MB) copied to `ux0:data/pocketwormhole/ftl.dat`. It is
+  yours: no test copies over it or deletes it.
+- The results: `ux0:data/pocketwormhole/log.txt`, written anew each run.
+  Each line starts with the seconds since the app started.
+
+## T: the test app
+
+### T1 start-up
+
+1. Start Pocket Wormhole from LiveArea.
+2. Pass: the screen fills with one colour, with a white square in the
+   middle. The log's first lines:
+
+   ```
+   [   0.0xx] Pocket Wormhole 00.01 (<commit>)
+   [   0.0xx] libshacccg: found (ur0:data/libshacccg.suprx)
+   ...
+   [   0.xxx] vitaGL: ready
+   ```
+
+   `<commit>` is the one the build was made from (`git log -1`).
+
+### T2 the game's data
+
+1. With `ftl.dat` in place, start the app.
+2. Pass: the screen is **green**, and the log says:
+
+   ```
+   ftl.dat: <N> files, indexed in <ms> ms
+   ftl.dat: data/blueprints.xml, <bytes> bytes, read in <ms> ms
+   ```
+
+   With the Steam copy of FTL (build 4710954), N is 3219: the same as
+   `tests/ftldat/run.sh` gives for that file on the PC. Note the times in the
+   run's report.
+3. Without it (rename it on the Vita to `ftl.dat.off`, asked first, and back
+   afterwards, asked too): the screen is **amber** and the log says
+   `ftl.dat: missing (ux0:data/pocketwormhole/ftl.dat)`.
+4. **Red** means the file is there but can't be read; the log says why.
+
+### T3 input
+
+1. Push the left stick each way: the square moves that way, and stops at
+   the screen's edges (a shot at each edge).
+2. Touch the front screen at a point (`touch 200 150`): the square jumps
+   there, and the log says `touch 200 150`.
+3. Press ×, ○, □, △, then the D-pad's four arrows, L and R: each is a log
+   line, `press CROSS`, `press CIRCLE`, `press SQUARE`, `press TRIANGLE`,
+   `press UP`... in the order pressed, once per press.
+
+### T4 quit
+
+1. Press START.
+2. Pass: back on LiveArea within a second, and the log ends with
+   `press START` then `quit`.
+3. Leave it running 20 s first: the log has an `fps` line every 10 s,
+   near 60.
+
+## Normal, not failures
+
+- The log's times start at a few milliseconds, not 0: they count from the
+  process's start.
+- `fps` below 60 in the first line after a resume from the system's sleep.
+
+## Which tests for which change
+
+| change | tests |
+|---|---|
+| `src/ftldat/` | `tests/ftldat/run.sh`, then T2 |
+| `src/vita/main.cpp`, `CMakeLists.txt`, `vita/` | T1 to T4 |
+| `vita/sce_sys/` (pictures, LiveArea) | install the vpk again, and look at the bubble and the LiveArea: T1 |
+
+## Not covered here
+
+The PC tests, run with no Vita:
+
+- `tests/ftldat/run.sh [ftl.dat]`: the `ftl.dat` reader on small archives,
+  good and broken; given a real `ftl.dat`, it reads every file in it.

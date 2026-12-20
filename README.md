@@ -1,3 +1,25 @@
+# Pocket Wormhole for the PS Vita
+
+**A port in progress, not playable yet.** This fork brings Pocket Wormhole
+to the PS Vita by rewriting its engine in C++ (the Vita has no Java
+runtime). For now it builds a test app that checks the build and the Vita's
+side (drawing, controls, reading `ftl.dat`); the engine's port follows
+[docs/TODO.md](docs/TODO.md). The Android app's sources stay here, untouched,
+as the port's reference, and the parent project's updates keep coming in
+([docs/PORTING.md](docs/PORTING.md)).
+
+- **Building:** `./build.sh` (Docker, nothing else to install) writes
+  `build/pocketwormhole.vpk`; `./build.sh clean` starts afresh.
+- **Installing:** the vpk with VitaShell. The app needs
+  `ur0:data/libshacccg.suprx` (the shader compiler many ports ask for) and
+  your own `ftl.dat` (FTL 1.6 or later) in `ux0:data/pocketwormhole/`.
+- **Testing:** [docs/TESTING.md](docs/TESTING.md); the layout:
+  [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+The rest of this file is the parent project's README, about the Android app.
+
+---
+
 # Pocket Wormhole
 
 A native Android port of [Project Wormhole](https://gitlab.com/znixian/xftl)
