@@ -8,8 +8,7 @@
 #include "engine/sys/XftlResources.h"
 #include "slick/opengl/PNGImageData.h"
 
-#include <EGL/egl.h>
-#include <EGL/eglext.h>
+#include "common/gltest.h"
 #include <png.h>
 
 #include <cmath>
@@ -223,46 +222,10 @@ void textureData() {
 
 const int W = 64, H = 64;
 
-bool initGL() {
-    EGLDisplay display = eglGetPlatformDisplay(EGL_PLATFORM_SURFACELESS_MESA, EGL_DEFAULT_DISPLAY, nullptr);
-    if (display == EGL_NO_DISPLAY || !eglInitialize(display, nullptr, nullptr))
-        return false;
-    eglBindAPI(EGL_OPENGL_ES_API);
-    // No config: Mesa's surfaceless software driver has none
-    // (EGL_KHR_no_config_context), and the framebuffer below needs none
-    EGLConfig config = EGL_NO_CONFIG_KHR;
-    const EGLint contextAttribs[] = {EGL_CONTEXT_MAJOR_VERSION, 3, EGL_NONE};
-    EGLContext context = eglCreateContext(display, config, EGL_NO_CONTEXT, contextAttribs);
-    if (context == EGL_NO_CONTEXT || !eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, context))
-        return false;
-
-    // Draw into a WxH framebuffer
-    GLuint fbo, rb;
-    glGenFramebuffers(1, &fbo);
-    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
-    glGenRenderbuffers(1, &rb);
-    glBindRenderbuffer(GL_RENDERBUFFER, rb);
-    glRenderbufferStorage(GL_RENDERBUFFER, GL_RGBA8, W, H);
-    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, rb);
-    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
-        return false;
-    glViewport(0, 0, W, H);
-
-    // The base GL state, as AndroidGameContainer sets it up
-    glDisable(GL_DEPTH_TEST);
-    glEnable(GL_BLEND);
-    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-    ShaderProgramme::SHADER_SCREEN_SIZE.x = W;
-    ShaderProgramme::SHADER_SCREEN_SIZE.y = H;
-    return true;
-}
+bool initGL() { return gltest::initGL(W, H); }
 
 // The framebuffer's pixel x,y, y down from the top as the engine counts it
-std::vector<int> screen(int x, int y) {
-    uint8_t p[4];
-    glReadPixels(x, H - 1 - y, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, p);
-    return {p[0], p[1], p[2], p[3]};
-}
+std::vector<int> screen(int x, int y) { return gltest::pixel(x, y, H); }
 
 bool near(const std::vector<int> &a, const std::vector<int> &b, int tolerance) {
     for (size_t i = 0; i < 3; i++) {

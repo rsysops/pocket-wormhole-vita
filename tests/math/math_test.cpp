@@ -73,6 +73,27 @@ void kotlinHelpers() {
     checkInt(kt::floorDiv(-8, 2), -4, "floorDiv -8, 2");
     checkInt(kt::floorDiv(7, 2), 3, "floorDiv 7, 2");
     checkInt(kt::floorDiv(INT_MIN, -1), INT_MIN, "floorDiv MIN, -1");
+
+    check(kt::min(1.0f, 2.0f) == 1.0f && std::isnan(kt::min(NAN, 1.0f)) && std::isnan(kt::min(1.0f, NAN)),
+          "min, NaN wins");
+    check(std::signbit(kt::min(0.0f, -0.0f)) && std::signbit(kt::min(-0.0f, 0.0f)), "min, -0 is less");
+
+    check(kt::toIntOrNull("42") == 42 && kt::toIntOrNull("-42") == -42 && kt::toIntOrNull("+7") == 7, "toIntOrNull");
+    check(kt::toIntOrNull("2147483647") == INT_MAX && kt::toIntOrNull("-2147483648") == INT_MIN, "toIntOrNull limits");
+    check(!kt::toIntOrNull("2147483648") && !kt::toIntOrNull("-2147483649") && !kt::toIntOrNull("99999999999999999999"),
+          "toIntOrNull out of range");
+    check(!kt::toIntOrNull("") && !kt::toIntOrNull("-") && !kt::toIntOrNull(" 1") && !kt::toIntOrNull("1.0") &&
+              !kt::toIntOrNull("0x10"),
+          "toIntOrNull not a number");
+
+    check(kt::utf16("aZ") == u"aZ", "utf16 ASCII");
+    check(kt::utf16("\xc3\xa9\xe2\x82\xac") == u"\u00e9\u20ac", "utf16 2 and 3 bytes");
+    check(kt::utf16("\xf0\x9f\x98\x80") == std::u16string{0xd83d, 0xde00}, "utf16 4 bytes: a surrogate pair");
+    check(kt::utf16("\xff") == u"\ufffd", "utf16 bad byte");
+    check(kt::utf16("\xc3") == u"\ufffd", "utf16 cut sequence");
+    check(kt::utf16("\xe2\x82x") == u"\ufffdx", "utf16 cut in the middle");
+    check(kt::utf16("\xc0\x80") == u"\ufffd\ufffd", "utf16 overlong");
+    check(kt::utf16("\xed\xa0\x80") == u"\ufffd", "utf16 encoded surrogate");
 }
 
 void ipoint() {

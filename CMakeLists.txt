@@ -43,6 +43,9 @@ target_include_directories(pugixml PUBLIC third_party/pugixml)
 # portable C++, also built on the PC by tests/ (which take every .cpp there)
 add_library(engine STATIC
 	src/engine/Datafile.cpp
+	src/engine/FontOverrideData.cpp
+	src/engine/SILFontLoader.cpp
+	src/engine/Utils.cpp
 	src/engine/game/MainGame.cpp
 	src/engine/math/Direction.cpp
 	src/engine/math/FPoint.cpp

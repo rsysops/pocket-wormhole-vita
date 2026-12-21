@@ -26,10 +26,10 @@ The last run each test passed in, filled in after each run (see
 
 | test | last pass | commit | build |
 |---|---|---|---|
-| T1 | 2026-12-21 | 0ef37c1-dirty | app |
-| T2 | 2026-12-21 | 0ef37c1-dirty | app |
+| T1 | 2026-12-21 | 76ddc33-dirty | app |
+| T2 | 2026-12-21 | 76ddc33-dirty | app |
 | T3 | 2026-12-21 | 0ef37c1-dirty | app |
-| T4 | 2026-12-21 | 0ef37c1-dirty | app |
+| T4 | 2026-12-21 | 76ddc33-dirty | app |
 
 ## How to use it
 
@@ -79,8 +79,10 @@ The last run each test passed in, filled in after each run (see
    ...
    [   2.4xx] memory free: user 231424 KB, cdram 113664 KB, phycont 26624 KB
    [   3.8xx] vitaGL: ready in 13xx ms
-   [   4.5xx] image: img/main_menus/main_base2.png, 1280x720 (texture 2048x1024), loaded in 7xx ms
-   [   6.4xx] first frame (drawn in 19xx ms, shaders compiled)
+   [   4.6xx] image: img/main_menus/main_base2.png, 1280x720 (texture 2048x1024), loaded in 7xx ms
+   [   5.1xx] font: fonts/HL1.font, line spacing 11, top 6, loaded in 5xx ms
+   ...
+   [   6.6xx] first frame (drawn in 14xx ms, shaders compiled)
    ```
 
    `<commit>` is the one the build was made from (`git log -1`). The
@@ -104,7 +106,20 @@ The last run each test passed in, filled in after each run (see
    ftl.dat: <X> XML files (<KB> KB): read in <ms> ms, parsed in <ms> ms
    ...
    image: img/main_menus/main_base2.png, 1280x720 (texture 2048x1024), loaded in <ms> ms
+   font: fonts/HL1.font, line spacing 11, top 6, loaded in <ms> ms
+   font: fonts/HL2.font, line spacing 12, top 7, loaded in <ms> ms
+   font: fonts/JustinFont12Bold.font, line spacing 19, top 12, loaded in <ms> ms
    ```
+
+   (`top` is font-data-override.xml's `lineTop`: another number means the
+   overrides weren't read. On 2026-12-21: HL1 in 512 ms, as the first font
+   makes the first image renderer, which links its shader programme; HL2
+   in 11 ms, JustinFont12Bold in 24 ms.) Top-left, on a dark box, in FTL's fonts:
+   "POCKET WORMHOLE" large (HL2 at twice its size), "MISS RESIST -12" in
+   white on dark red outlines (HL2 over HL1, as the game's damage text),
+   the version line, and a paragraph wrapped on its words and centred, its
+   last character a `?` (a ✓ the font lacks). Under the square, its place
+   (`480, 272` at the start), which follows it.
 
    Press △: the whole picture, scaled to 960×540 and smooth (linear
    filtering): "FTL" whole at the top right, "© 2012 Subset Games" at the
@@ -163,9 +178,13 @@ The last run each test passed in, filled in after each run (see
   and the round dead zone lets that through once the stick is pushed.
 - The `fps` lines after the first: 59.9 (2026-12-20), with the picture
   1:1 or scaled too (2026-12-21).
-- `first frame` about 1.9 s after `image:` (2026-12-21): vitaGL's splash
-  (1 s), and the two shader programmes, linked on the first draw (0.44 s
-  each, see TODO.md).
+- `first frame` about 1.4 s after the fonts (2026-12-21): vitaGL's splash
+  (1 s), and the colour shader programme, linked on the first draw
+  (0.44 s, see TODO.md); the image one is linked by the first font. Before
+  the fonts (or without `ftl.dat`), both are linked on the first draw:
+  1.9 s.
+- The first `fps` line (51.5 on 2026-12-21) counts the first frame's wait:
+  the next ones say 59.9.
 
 ## Which tests for which change
 
@@ -174,7 +193,8 @@ The last run each test passed in, filled in after each run (see
 | `src/engine/Datafile.*`, `third_party/pugixml/` | `tests/datafile/run.sh` (with `ftl.dat` too), then T2 |
 | `src/engine/sys/PlatformSpecific.*`, `src/engine/game/SaveProfile.h` | `tests/platformspecific/run.sh`, then T1 |
 | `src/engine/game/MainGame.*` | `tests/maingame/run.sh`, `tests/datafile/run.sh`, then T1 and T2 (the amber case too) |
-| `src/engine/math/`, `src/engine/Kotlin.h` | `tests/math/run.sh`, `tests/rendering/run.sh`, then T2 (both views) |
+| `src/engine/math/`, `src/engine/Kotlin.h` | `tests/math/run.sh`, `tests/rendering/run.sh`, `tests/font/run.sh`, then T2 (both views) |
+| `src/engine/SILFontLoader.*`, `FontOverrideData.*`, `Utils.*`, `app/src/main/assets/resources/assets/font-data-override.xml` | `tests/font/run.sh`, then T2 (the text) with the resources on the Vita |
 | `src/engine/rendering/`, `src/engine/math/Matrix3f.h`, `src/slick/`, `src/engine/sys/ResourceContext.*`, `XftlResources.*` | `tests/rendering/run.sh`, then T2 (both views) and T3 |
 | `app/src/main/assets/resources/` (the shaders) | `tests/rendering/run.sh`, then T2 with the new resources on the Vita (see [Before you start](#before-you-start)) |
 | `src/vita/main.cpp`, `CMakeLists.txt`, `vita/` | T1 to T4 |
@@ -207,6 +227,16 @@ whole engine with AddressSanitizer and UBSan.
   `unordered_map`), `Point`'s changes, the float points' `x`, `y` and
   identity equality, `Direction`'s lookups (`fromAngle` at the edges,
   `bestFit`, which gives `DOWN` for 0,0 as Kotlin does) and `Rectangle`.
+- `tests/font/run.sh`: the engine's fonts, on a small font file the test
+  makes (`FONT` and its `TEX` texture): the header, the overrides (the
+  parent's font-data-override.xml, and Utils.kt's attribute helpers),
+  broken files (each `check`, cut files, no `?`), widths and kerning
+  rounding, UTF-8 text walked as Kotlin's UTF-16 (é is one `?`, an emoji
+  two), `wrapString`'s lines (the kept trailing space too), clones and
+  their scale; then drawing on Mesa's OpenGL ES 3 with both shader
+  dialects, checking pixels: plain, tinted, unknown characters, scale 2,
+  centred, left-aligned, truncated (and the early return's late draw),
+  paired with a background font, centred vertically.
 - `tests/rendering/run.sh`: the engine's renderer. `PNGImageData` on each
   kind of PNG (RGBA, RGB, palette with transparency, grey, 16-bit,
   interlaced) and on broken files; `prepareTextureData` (premultiplied

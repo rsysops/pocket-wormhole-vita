@@ -20,7 +20,7 @@ build_test() {
     shift
     # shellcheck disable=SC2046
     g++ -std=c++17 -O2 -g -Wall -Wextra -Werror -fsanitize=address,undefined -fno-sanitize-recover=undefined \
-        -Isrc -Ithird_party/pugixml \
+        -Isrc -Itests -Ithird_party/pugixml \
         "$@" $(find src/engine src/slick -name '*.cpp' | sort) third_party/pugixml/pugixml.cpp \
         -lpng -lz -lEGL -lGLESv2 -o "$output"
 }

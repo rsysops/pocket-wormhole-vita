@@ -57,7 +57,17 @@ next. The parent's changes not ported yet are listed by
      framebuffer scaled down, as Android does, or `Graphics.scale`
    * the math package's points: ported (`src/engine/math/`), but for
      `RoomPoint`, which needs `layout/Room` (step 8)
-3. Text: `SILFontLoader.kt` and the fonts (`FontOverrideData.kt`)
+3. Text: `SILFontLoader.kt`, `FontOverrideData.kt` and Utils.kt's XML
+   helpers are ported (2026-12-21); the test app draws with HL1, HL2 and
+   JustinFont12Bold from `ftl.dat` (passed on the Vita on 2026-12-21: 11 to
+   24 ms a font, the first one 0.5 s as it links the image shader). Left
+   for later:
+   * `devutil/FontPalette.kt` (a developer's tool), and `Translator.kt`'s
+     text (step 4)
+   * the parent's `drawStringTruncated` returns before its flush when the
+     text runs past the width: what it pushed is drawn by the font's next
+     draw, wherever that is. Ported as it is (the PC test checks it); worth
+     telling the parent
 4. Data: `Blueprints.kt`, the animations, the language files (`Translator.kt`)
 5. The main menu and the hangar (`game/MainGame.java`, `hangar/`)
 6. Input: the touch screen as the parent's `AndroidInput` does, then the

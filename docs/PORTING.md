@@ -63,7 +63,13 @@ merge, and what they change in the engine is ported by hand.
     Kotlin's way: `kt::toInt` (`Float.toInt()`: toward zero, NaN is 0,
     saturating), `kt::roundToInt`, `kt::divide` (by zero throws
     `std::domain_error`, Kotlin's `ArithmeticException`), `kt::floorDiv`,
-    `kt::PI`;
+    `kt::PI`, `kt::min` (`kotlin.math.min` on floats: NaN and -0 as
+    Java's), `kt::toIntOrNull`;
+  - a `String` stays a UTF-8 `std::string`, but code that walks its `Char`s
+    (`for (ch in text)`) walks `kt::utf16(text)`, Kotlin's UTF-16 units
+    (`kt::Char`): a character past U+FFFF is two of them, as in Kotlin;
+  - Kotlin's `check()` throws a class of the file's own (`SILFontException`),
+    and so do the reads past the end of its bytes (`EOFException`);
   - the points (`src/engine/math/IPoint.h` says it all): `x` and `y` are
     fields, so `p.x += 2` stays as it is; an `IPoint` parameter is a
     `const IPoint &`, an `IPoint` result a `ConstPoint` by value, and a
@@ -143,6 +149,9 @@ One row per ported file. The parent's path comes first, in backquotes, and
 |---|---|---|---|
 | `app/src/main/java/xyz/znix/xftl/Datafile.kt` | `src/engine/Datafile.h`, `.cpp` | all but mods, `open` | reads with `read()`, not `fread()` (see the file); without mods, the vanilla files |
 | `app/src/main/java/xyz/znix/xftl/FTLFile.kt` | `src/engine/FTLFile.h` | all | |
+| `app/src/main/java/xyz/znix/xftl/FontOverrideData.kt` | `src/engine/FontOverrideData.h`, `.cpp` | all | `fonts()` loads the file when first called |
+| `app/src/main/java/xyz/znix/xftl/SILFontLoader.kt` | `src/engine/SILFontLoader.h`, `.cpp` | all | UTF-8 text, walked as UTF-16 `Char`s; the properties are getters (`lineSpacing()`); a pixel buffer smaller than its texture throws (Kotlin would read past it) |
+| `app/src/main/java/xyz/znix/xftl/Utils.kt` | `src/engine/Utils.h`, `.cpp` | `requireAttributeValue`, `requireAttributeValueInt` | on pugixml's nodes |
 | `app/src/main/java/xyz/znix/xftl/game/MainGame.java` | `src/engine/game/MainGame.h`, `.cpp` | `findFtlDat` only | without the Java system property `xftl.datafile-path` (the `XFTL_DATAFILE` variable stays). The Vita's side of `MainActivity` (ftl-path.txt pointed at `ux0:data/pocketwormhole/ftl.dat`) is in `src/vita/main.cpp` |
 | `app/src/main/java/xyz/znix/xftl/game/SaveProfile.kt` | `src/engine/game/SaveProfile.h` | `PROFILE_NAME` only | |
 | `app/src/main/java/xyz/znix/xftl/math/ConstFPoint.kt` | `src/engine/math/ConstFPoint.h`, `FPoint.cpp` | all | |
@@ -172,6 +181,7 @@ One row per ported file. The parent's path comes first, in backquotes, and
 | `app/src/main/java/org/newdawn/slick/opengl/ImageDataFactory.java` | `src/slick/opengl/ImageData.h`, `.cpp` | all | makes a `PNGImageData` |
 | `app/src/main/java/org/newdawn/slick/opengl/AndroidImageData.java` | `src/slick/opengl/PNGImageData.h`, `.cpp` | the PNG path | libpng decodes; no other format (Android's `BitmapFactory`) |
 | `app/src/main/java/org/newdawn/slick/opengl/PNGDecoder.java` | libpng, in `src/slick/opengl/PNGImageData.cpp` | replaced | libpng reads every PNG kind, the indexed ones of FTL and Multiverse too; no gamma, as `PNGDecoder` |
+| `app/src/main/assets/resources/assets/font-data-override.xml` | the vpk, `resources/assets/` | as it is | read by `FontOverrideData` |
 | `app/src/main/assets/resources/shaders/colour_frag.glsl` | the vpk, `resources/shaders/` | as it is | converted when loaded (`ShaderProgramme`) |
 | `app/src/main/assets/resources/shaders/colour_vert.glsl` | the vpk, `resources/shaders/` | as it is | converted when loaded (`ShaderProgramme`) |
 | `app/src/main/assets/resources/shaders/image_rect_frag.glsl` | the vpk, `resources/shaders/` | as it is | converted when loaded (`ShaderProgramme`) |

@@ -7,6 +7,9 @@
 // ftl.dat from that folder. It draws with the engine's renderer (Graphics):
 //   FTL's main menu picture, from ftl.dat: at 1:1 (its top-left 960x544),
 //                    or scaled to the screen; TRIANGLE switches
+//   text in FTL's fonts, from ftl.dat, top-left (HL2 twice its size, HL2
+//                    paired with HL1, JustinFont12Bold wrapped), and the
+//                    square's place under it
 //   amber  no ftl.dat               red  ftl.dat can't be read
 // A white square follows the left stick and jumps to a finger. START quits.
 #include <psp2/ctrl.h>
@@ -26,6 +29,7 @@
 #include <vector>
 
 #include "engine/Datafile.h"
+#include "engine/SILFontLoader.h"
 #include "engine/game/MainGame.h"
 #include "engine/rendering/Graphics.h"
 #include "engine/rendering/Image.h"
@@ -282,6 +286,34 @@ int main() {
             logLine("image: %s: %s", MENU_IMAGE, e.what());
         }
     }
+    // FTL's fonts, from ftl.dat: HL2 twice its size (as the hangar's
+    // titles), HL2 paired with HL1 (the damage text's way), JustinFont12Bold
+    std::unique_ptr<xftl::SILFontLoader> hl1, hl2, title, justin;
+    if (datafile) {
+        auto loadFont = [&](const char *path) -> std::unique_ptr<xftl::SILFontLoader> {
+            try {
+                double start = seconds();
+                auto font = std::make_unique<xftl::SILFontLoader>(resources, *datafile, (*datafile)[path]);
+                logLine("font: %s, line spacing %d, top %d, loaded in %.0f ms", path, font->lineSpacing(),
+                        font->baselineToTop(), (seconds() - start) * 1000);
+                return font;
+            } catch (const std::exception &e) {
+                logLine("font: %s: %s", path, e.what());
+                return nullptr;
+            }
+        };
+        hl1 = loadFont("fonts/HL1.font");
+        hl2 = loadFont("fonts/HL2.font");
+        justin = loadFont("fonts/JustinFont12Bold.font");
+        if (hl2) {
+            title = std::make_unique<xftl::SILFontLoader>(*hl2);
+            title->scale = 2.0f;
+        }
+    }
+    bool fonts = hl1 && hl2 && justin;
+    const std::string paragraph =
+        "This text is wrapped by the engine's wrapString, in FTL's own font, and centred on its lines. "
+        "Characters missing from the font become a question mark: \xe2\x9c\x93.";
     bool scaled = false;
 
     float x = SCREEN_W / 2.0f, y = SCREEN_H / 2.0f;
@@ -347,6 +379,21 @@ int main() {
             }
             g.colour = xftl::rendering::Colour::white;
             g.fillRect(x - SQUARE / 2, y - SQUARE / 2, SQUARE, SQUARE);
+            if (fonts) {
+                // y is the baseline: the top of the line is baselineToTop above it
+                using xftl::rendering::Colour;
+                g.colour = Colour(0.0f, 0.0f, 0.0f, 0.65f);
+                g.fillRect(16, 16, 560, 176);
+                title->drawString(32, float(32 + 2 * title->baselineToTop()), "POCKET WORMHOLE", Colour::white);
+                hl2->drawStringPaired(*hl1, 32, 84, "MISS  RESIST  -12", Colour::white, Colour(0.6f, 0.1f, 0.1f));
+                justin->drawString(32, 110, std::string("Version ") + PW_VERSION + ", fonts from ftl.dat",
+                                   Colour(0.8f, 0.9f, 1.0f));
+                justin->drawStringCentredVertical(32, 150, 528, justin->lineSpacing(), paragraph, Colour::white);
+
+                char where[32];
+                std::snprintf(where, sizeof where, "%.0f, %.0f", x, y);
+                justin->drawStringCentred(x - 60, y + SQUARE / 2 + 18, 120, where, Colour::white);
+            }
         } catch (const std::exception &e) {
             logLine("draw: %s", e.what());
             sceKernelDelayThread(5 * 1000 * 1000);
