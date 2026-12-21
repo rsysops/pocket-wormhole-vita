@@ -22,6 +22,18 @@ int requireAttributeValueInt(const pugi::xml_node &element, const std::string &n
     return *value;
 }
 
+std::string replaceArg(const std::string &s, const std::string &value, int index) {
+    std::string from = "\\" + std::to_string(index);
+    std::string out = s;
+    for (size_t at = 0; (at = out.find(from, at)) != std::string::npos; at += value.size())
+        out.replace(at, from.size(), value);
+    return out;
+}
+
+std::string replaceArg(const std::string &s, int value, int index) {
+    return replaceArg(s, std::to_string(value), index);
+}
+
 math::ConstPoint Utils::parsePosElem(const pugi::xml_node &elem) {
     jdom::require(elem, "for a position");
     int x = kt::parseInt(jdom::require(jdom::getAttributeValue(elem, "x"), "attribute x"));

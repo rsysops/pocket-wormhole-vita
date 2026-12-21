@@ -2,8 +2,8 @@
 
 **A port in progress, not playable yet.** This fork brings Pocket Wormhole
 to the PS Vita by rewriting its engine in C++ (the Vita has no Java
-runtime). For now it builds a test app that checks the build and the Vita's
-side (drawing, controls, reading `ftl.dat`); the engine's port follows
+runtime). For now it shows FTL's main menu, drawn by the engine's port
+from your `ftl.dat`; the rest of the port follows
 [docs/TODO.md](docs/TODO.md). The Android app's sources stay here, untouched,
 as the port's reference, and the parent project's updates keep coming in
 ([docs/PORTING.md](docs/PORTING.md)).

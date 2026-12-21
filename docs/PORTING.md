@@ -129,7 +129,7 @@ The Android layer, which the Vita replaces with its own
 
 | Parent | What it is | On the Vita |
 |---|---|---|
-| `app/src/main/java/com/pocketwormhole/android/` | the activity, the GL view, touch input, the crash catcher, the log tee | `src/vita/` |
+| `app/src/main/java/com/pocketwormhole/android/` | the activity, the GL view, touch input, the crash catcher, the log tee | `src/vita/`: `main.cpp` (the activity), `VitaGameContainer` (`AndroidGameContainer`), `VitaInput` (`AndroidInput`), `Log` |
 | `app/src/main/java/org/lwjgl/` | LWJGL's GL, AL and GLFW calls on Android's GLES 3 and AudioTrack | vitaGL, SceAudio, SceCtrl/SceTouch directly |
 | `app/src/main/res/`, `app/libs/`, `app/build.gradle.kts`, the Gradle files | the Android build | `CMakeLists.txt`, `vita/` |
 
@@ -144,7 +144,7 @@ What *is* ported besides the engine (`xyz/znix/xftl/`):
 - `net/vhati/`: Slipstream's mod patching, only when mods come (late);
 - `app/src/main/assets/resources/`: xftl's own data (the four GLSL shaders,
   UI layouts, fonts, language files). It goes into the vpk as it is
-  (`vita/vita.cmake`, only the shaders so far), and `ShaderProgramme`
+  (`vita/vita.cmake`: the files the port uses so far), and `ShaderProgramme`
   converts the shaders when it loads them.
 
 ## The map
@@ -161,8 +161,9 @@ One row per ported file. The parent's path comes first, in backquotes, and
 | `app/src/main/java/xyz/znix/xftl/FontOverrideData.kt` | `src/engine/FontOverrideData.h`, `.cpp` | all | `fonts()` loads the file when first called |
 | `app/src/main/java/xyz/znix/xftl/SILFontLoader.kt` | `src/engine/SILFontLoader.h`, `.cpp` | all | UTF-8 text, walked as UTF-16 `Char`s; the properties are getters (`lineSpacing()`); a pixel buffer smaller than its texture throws (Kotlin would read past it) |
 | `app/src/main/java/xyz/znix/xftl/Translator.kt` | `src/engine/Translator.h`, `.cpp` | all | a `<text>` without a name is left out (Kotlin keeps it under `null`, which no lookup reaches) |
-| `app/src/main/java/xyz/znix/xftl/Utils.kt` | `src/engine/Utils.h`, `.cpp` | `requireAttributeValue`, `requireAttributeValueInt`, `Utils.parsePosElem` | on pugixml's nodes |
-| `app/src/main/java/xyz/znix/xftl/game/MainGame.java` | `src/engine/game/MainGame.h`, `.cpp` | `findFtlDat` only | without the Java system property `xftl.datafile-path` (the `XFTL_DATAFILE` variable stays). The Vita's side of `MainActivity` (ftl-path.txt pointed at `ux0:data/pocketwormhole/ftl.dat`) is in `src/vita/main.cpp` |
+| `app/src/main/java/xyz/znix/xftl/Utils.kt` | `src/engine/Utils.h`, `.cpp` | `requireAttributeValue`, `requireAttributeValueInt`, `Utils.parsePosElem`, `replaceArg` | on pugixml's nodes |
+| `app/src/main/java/xyz/znix/xftl/game/MainGame.java` | `src/engine/game/MainGame.h`, `.cpp` | the loop of states, `GameState`, `CommandLineArgs`, the main menu and datafile selection, `hasRunSave`, `exitGame`, `findFtlDat` | not yet: the profile, the game's content, the hangar, runs and their saves (`switchToShipSelect`, `continueSavedRun` throw `std::logic_error` "Not ported yet"), the letterbox buttons. A state replaced inside its own method is kept until the next update. Without the Java system property `xftl.datafile-path` (the `XFTL_DATAFILE` variable stays). The Vita's side of `MainActivity` (ftl-path.txt pointed at `ux0:data/pocketwormhole/ftl.dat`) is in `src/vita/main.cpp` |
+| `app/src/main/java/xyz/znix/xftl/game/MainMenuState.kt` | `src/engine/game/MainMenuState.h`, `.cpp` | all but the title music | the sound comes later |
 | `app/src/main/java/xyz/znix/xftl/game/SaveProfile.kt` | `src/engine/game/SaveProfile.h` | `PROFILE_NAME` only | |
 | `app/src/main/java/xyz/znix/xftl/math/ConstFPoint.kt` | `src/engine/math/ConstFPoint.h`, `FPoint.cpp` | all | |
 | `app/src/main/java/xyz/znix/xftl/math/ConstPoint.kt` | `src/engine/math/ConstPoint.h` | all | `std::hash` for `unordered_set` and `unordered_map` |
@@ -183,8 +184,21 @@ One row per ported file. The parent's path comes first, in backquotes, and
 | `app/src/main/java/xyz/znix/xftl/rendering/ShaderProgramme.kt` | `src/engine/rendering/ShaderProgramme.h`, `.cpp` | all | on the Vita, the shaders become GLSL ES 1.00 (`toGlsl100Shader`): vitaGL crashes linking the ES 3.00 ones; compile and link errors carry the shader's log |
 | `app/src/main/java/xyz/znix/xftl/rendering/Texture.kt` | `src/engine/rendering/Texture.h`, `.cpp` | all | |
 | `app/src/main/java/xyz/znix/xftl/rendering/TextureLoader.kt` | `src/engine/rendering/TextureLoader.h`, `.cpp` | all | the work on the pixels is in `prepareTextureData`, for the PC test |
+| `app/src/main/java/xyz/znix/xftl/sys/DatafileSelectState.kt` | `src/engine/sys/DatafileSelectState.h`, `.cpp` | all | the scan for a running FTL runs on the game's thread (Kotlin: a thread of its own), as it answers at once |
+| `app/src/main/java/xyz/znix/xftl/sys/FTLFinder.kt` | `src/engine/sys/FTLFinder.h`, `.cpp` | all | the VDF's `"path"` lines are matched by hand, not with `std::regex` |
+| `app/src/main/java/xyz/znix/xftl/sys/Game.java` | `src/engine/sys/Game.h` | all | |
+| `app/src/main/java/xyz/znix/xftl/sys/GameContainer.kt` | `src/engine/sys/GameContainer.h` | all | the Vita's is `src/vita/VitaGameContainer` |
+| `app/src/main/java/xyz/znix/xftl/sys/Input.kt` | `src/engine/sys/Input.h` | all | the Vita's is `src/vita/VitaInput`; the key codes are GLFW's numbers; listeners aren't owned |
+| `app/src/main/java/xyz/znix/xftl/sys/PlatformSpecific.kt` | `src/engine/sys/PlatformSpecific.h`, `.cpp` | all | `AndroidPlatform` becomes `VitaPlatform`: base folder `ux0:data/pocketwormhole`, touch UI, no `saveTransfer` (the save folder is reachable as it is) |
 | `app/src/main/java/xyz/znix/xftl/sys/ResourceContext.kt` | `src/engine/sys/ResourceContext.h`, `.cpp` | all | `register` (a C++ keyword) is `registerResource`; holds `shared_ptr`s |
 | `app/src/main/java/xyz/znix/xftl/sys/XftlResources.kt` | `src/engine/sys/XftlResources.h`, `.cpp` | all | returns the bytes; `directoryOpener` reads a folder (the Vita: `app0:resources`) |
+| `app/src/main/java/org/newdawn/slick/ControlledInputReciever.java` | `src/slick/InputListener.h` | all | |
+| `app/src/main/java/org/newdawn/slick/Input.java` | `src/slick/InputListener.h` | all | a stub, as in the parent |
+| `app/src/main/java/org/newdawn/slick/InputListener.java` | `src/slick/InputListener.h` | all | `wantsKeys()`, `wantsMouse()` say what Kotlin's `is KeyListener`, `is MouseListener` test |
+| `app/src/main/java/org/newdawn/slick/KeyListener.java` | `src/slick/InputListener.h` | all | |
+| `app/src/main/java/org/newdawn/slick/MouseListener.java` | `src/slick/InputListener.h` | all | |
+| `app/src/main/java/org/newdawn/slick/SlickException.java` | `src/slick/InputListener.h` | all | a `std::runtime_error` |
+| `app/src/main/java/org/newdawn/slick/util/InputAdapter.java` | `src/slick/util/InputAdapter.h` | all | |
 | `app/src/main/java/org/newdawn/slick/opengl/ImageData.java` | `src/slick/opengl/ImageData.h` | all | |
 | `app/src/main/java/org/newdawn/slick/opengl/LoadableImageData.java` | `src/slick/opengl/ImageData.h` | all | takes the file's bytes |
 | `app/src/main/java/org/newdawn/slick/opengl/InternalTextureLoader.java` | `src/slick/opengl/ImageData.h`, `.cpp` | all | |
@@ -193,8 +207,8 @@ One row per ported file. The parent's path comes first, in backquotes, and
 | `app/src/main/java/org/newdawn/slick/opengl/PNGDecoder.java` | libpng, in `src/slick/opengl/PNGImageData.cpp` | replaced | libpng reads every PNG kind, the indexed ones of FTL and Multiverse too; no gamma, as `PNGDecoder` |
 | `app/src/main/assets/resources/assets/font-data-override.xml` | the vpk, `resources/assets/` | as it is | read by `FontOverrideData` |
 | `app/src/main/assets/resources/assets/lang/en.xml` | the vpk, `resources/assets/lang/` | as it is | read by `Translator` |
+| `app/src/main/assets/resources/baked/roboto.font` | the vpk, `resources/baked/` | as it is | the datafile selection's font |
 | `app/src/main/assets/resources/shaders/colour_frag.glsl` | the vpk, `resources/shaders/` | as it is | converted when loaded (`ShaderProgramme`) |
 | `app/src/main/assets/resources/shaders/colour_vert.glsl` | the vpk, `resources/shaders/` | as it is | converted when loaded (`ShaderProgramme`) |
 | `app/src/main/assets/resources/shaders/image_rect_frag.glsl` | the vpk, `resources/shaders/` | as it is | converted when loaded (`ShaderProgramme`) |
 | `app/src/main/assets/resources/shaders/image_rect_vert.glsl` | the vpk, `resources/shaders/` | as it is | converted when loaded (`ShaderProgramme`) |
-| `app/src/main/java/xyz/znix/xftl/sys/PlatformSpecific.kt` | `src/engine/sys/PlatformSpecific.h`, `.cpp` | all | `AndroidPlatform` becomes `VitaPlatform`: base folder `ux0:data/pocketwormhole`, touch UI, no `saveTransfer` (the save folder is reachable as it is) |

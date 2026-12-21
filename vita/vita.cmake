@@ -13,13 +13,14 @@ vita_create_self(${EXECUTABLE_NAME}.self ${EXECUTABLE_NAME})
 
 # The engine's resources (XftlResources): the parent's
 # app/src/main/assets/resources/, read from app0:resources/. Only those the
-# port uses so far: the shaders, the fonts' overrides and the engine's own
-# strings.
+# port uses so far: the shaders, the fonts' overrides, the engine's own
+# strings and its font (the datafile selection's Roboto).
 set(RESOURCE_FILES)
 file(GLOB RESOURCES RELATIVE "${CMAKE_SOURCE_DIR}/app/src/main/assets/resources"
     "${CMAKE_SOURCE_DIR}/app/src/main/assets/resources/shaders/*.glsl"
     "${CMAKE_SOURCE_DIR}/app/src/main/assets/resources/assets/font-data-override.xml"
-    "${CMAKE_SOURCE_DIR}/app/src/main/assets/resources/assets/lang/*.xml")
+    "${CMAKE_SOURCE_DIR}/app/src/main/assets/resources/assets/lang/*.xml"
+    "${CMAKE_SOURCE_DIR}/app/src/main/assets/resources/baked/roboto.font")
 foreach(f ${RESOURCES})
     list(APPEND RESOURCE_FILES FILE "${CMAKE_SOURCE_DIR}/app/src/main/assets/resources/${f}" "resources/${f}")
 endforeach()

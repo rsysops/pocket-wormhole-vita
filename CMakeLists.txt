@@ -49,6 +49,7 @@ add_library(engine STATIC
 	src/engine/Translator.cpp
 	src/engine/Utils.cpp
 	src/engine/game/MainGame.cpp
+	src/engine/game/MainMenuState.cpp
 	src/engine/math/Direction.cpp
 	src/engine/math/FPoint.cpp
 	src/engine/math/IPoint.cpp
@@ -61,6 +62,8 @@ add_library(engine STATIC
 	src/engine/rendering/ShaderProgramme.cpp
 	src/engine/rendering/Texture.cpp
 	src/engine/rendering/TextureLoader.cpp
+	src/engine/sys/DatafileSelectState.cpp
+	src/engine/sys/FTLFinder.cpp
 	src/engine/sys/PlatformSpecific.cpp
 	src/engine/sys/ResourceContext.cpp
 	src/engine/sys/XftlResources.cpp
@@ -70,7 +73,11 @@ target_include_directories(engine PUBLIC src)
 # The engine's GL calls are vitaGL's, linked into the app below
 target_link_libraries(engine PUBLIC pugixml png z)
 
-add_executable(pocketwormhole src/vita/main.cpp)
+add_executable(pocketwormhole
+	src/vita/main.cpp
+	src/vita/Log.cpp
+	src/vita/VitaGameContainer.cpp
+	src/vita/VitaInput.cpp)
 target_include_directories(pocketwormhole PRIVATE ${CMAKE_BINARY_DIR}/generated)
 # vita-elf-create adds about 3 KB of SCE data after the code; the SDK's linker
 # script then puts the data segment at the next 64 KB, which may leave less

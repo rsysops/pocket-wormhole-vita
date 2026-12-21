@@ -53,12 +53,11 @@ next. The parent's changes not ported yet are listed by
      the UI (steps 3 and 5)
    * the stencil (`Utils.drawStenciled`, used by `WindowRenderer`): check
      that vitaGL's screen has a stencil buffer
-   * how the game's 1280×720 meets the 960×544 screen (step 5): a
-     framebuffer scaled down, as Android does, or `Graphics.scale`
+   * how the game's 1280×720 meets the 960×544 screen: see step 5
    * the math package's points: ported (`src/engine/math/`), but for
      `RoomPoint`, which needs `layout/Room` (step 8)
 3. Text: `SILFontLoader.kt`, `FontOverrideData.kt` and Utils.kt's XML
-   helpers are ported (2026-12-21); the test app draws with HL1, HL2 and
+   helpers are ported (2026-12-21); the test app drew with HL1, HL2 and
    JustinFont12Bold from `ftl.dat` (passed on the Vita on 2026-12-21: 11 to
    24 ms a font, the first one 0.5 s as it links the image shader). Left
    for later:
@@ -79,9 +78,33 @@ next. The parent's changes not ported yet are listed by
    * `FTLAnimation.kt` and the parts of the animations that take an
      `InGameState` (its image cache, `getImg`)
 5. The main menu and the hangar (`game/MainGame.java`, `hangar/`), with
-   `Blueprints.kt` for the hangar
+   `Blueprints.kt` for the hangar. The main menu is ported
+   (`MainMenuState.kt`, MainGame's loop of states, `sys/Game.java`,
+   `GameContainer.kt`, `Input.kt`, `DatafileSelectState.kt`,
+   `FTLFinder.kt`, Slick's input listeners), and the app runs MainGame in
+   `src/vita/VitaGameContainer` (2026-12-21). Its Start and Continue
+   buttons throw "Not ported yet" (logged). On the Vita (2026-12-21):
+   * the game draws at 1280×720 into a texture drawn at 0.75 (linear), as
+     Android draws at its screen's size. Drawing straight through a
+     960×540 viewport (nearest), compared, dropped a pixel in four
+     (uneven letters, jagged lines); both ran at 59.9 fps. vitaGL's
+     `glClear` ignores `glColorMask` (it cleared the colours too), so the
+     texture keeps its alpha at 1 with `glBlendFuncSeparate`
+   * `game: init` takes 970 ms (`ftl.dat`'s index, the menu's pictures, the
+     image shader's link), then 1.5 s to the first frame (vitaGL's splash,
+     the colour shader's link)
+
+   Left:
+   * the hangar (`hangar/SelectShipState.kt` and what it draws), with
+     `Blueprints.kt`, then `GameContent` (`InGameState`'s blueprints and
+     sounds)
+   * the profile (`SaveProfile.kt`), which MainGame loads at its start
 6. Input: the touch screen as the parent's `AndroidInput` does, then the
-   buttons
+   buttons. So far (`src/vita/VitaInput`, step 5): a finger is the left
+   mouse button, with Android's timing (the press a frame after the move,
+   the click after a drawn frame, `CLICK_SLOP`), and CIRCLE is ESCAPE (the
+   back button). Left: the long press as a right click, the second
+   finger's scroll, the sticks and the other buttons
 7. Sound: the mixer (`SoftAL`'s job) on `sceAudioOut`, music and effects
 8. The game itself: `game/`, `systems/`, `crew/`, `weapons/`, `drones/`,
    `sector/`, `ai/`... (about 60,000 lines of Kotlin)

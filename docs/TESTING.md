@@ -2,9 +2,9 @@
 
 What to check on a real Vita, by hand or by Claude with `vitactl` (the
 `vita-testing` skill: buttons, touch, shots, and the files the app writes).
-For now the app is the test app of `src/vita/main.cpp`, which checks the
-build and copy chain and the parts the engine will use. The engine's tests
-come with the engine.
+The app runs the engine's game (`MainGame`) as far as it is ported: for
+now its main menu (`src/vita/main.cpp`, `VitaGameContainer`, `VitaInput`).
+The tests grow with the engine.
 
 The PC tests in `tests/` check the code that runs on a PC; see
 [Not covered here](#not-covered-here).
@@ -14,7 +14,7 @@ The PC tests in `tests/` check the code that runs on a PC; see
 - [Last passes](#last-passes)
 - [How to use it](#how-to-use-it)
 - [Before you start](#before-you-start)
-- [T: the test app](#t-the-test-app)
+- [T: the main menu](#t-the-main-menu)
 - [Normal, not failures](#normal-not-failures)
 - [Which tests for which change](#which-tests-for-which-change)
 - [Not covered here](#not-covered-here)
@@ -26,10 +26,10 @@ The last run each test passed in, filled in after each run (see
 
 | test | last pass | commit | build |
 |---|---|---|---|
-| T1 | 2026-12-21 | d161dc7-dirty | app |
-| T2 | 2026-12-21 | d161dc7-dirty | app |
-| T3 | 2026-12-21 | 0ef37c1-dirty | app |
-| T4 | 2026-12-21 | d161dc7-dirty | app |
+| T1 | 2026-12-21 | 166834c-dirty | app |
+| T2 | 2026-12-21 | 166834c-dirty | app |
+| T3 | 2026-12-21 | 166834c-dirty | app |
+| T4 | 2026-12-21 | 166834c-dirty | app |
 
 ## How to use it
 
@@ -46,7 +46,7 @@ The last run each test passed in, filled in after each run (see
 - The app is installed (`ux0:app/PWHL00001/`): from `build/pocketwormhole.vpk`
   the first time (VitaShell, × on it in `ux0:downloads/`), then by copying
   `build/pocketwormhole.self` over `ux0:app/PWHL00001/eboot.bin`. The
-  engine's resources (`resources/`, the shaders for now) come with the vpk:
+  engine's resources (`resources/`: shaders, fonts, strings) come with the vpk:
   when they change, install the vpk again, or copy them into
   `ux0:app/PWHL00001/resources/` (as `unzip -l build/pocketwormhole.vpk`
   lists them).
@@ -59,13 +59,16 @@ The last run each test passed in, filled in after each run (see
 - The results: `ux0:data/pocketwormhole/log.txt`, written anew each run.
   Each line starts with the seconds since the app started.
 
-## T: the test app
+## T: the main menu
 
 ### T1 start-up
 
 1. Start Pocket Wormhole from LiveArea.
-2. Pass: FTL's main menu picture (T2), or one colour without `ftl.dat`,
-   with a white square in the middle. The log's first lines:
+2. Pass: FTL's main menu, scaled to the screen (960×540, with a black row
+   above and below): its picture, the "FTL" logo top right, and on the
+   right the buttons, right-aligned: NEW GAME, TUTORIAL, STATS, OPTIONS,
+   CREDITS, QUIT (CONTINUE first when there's a saved run). The log's first
+   lines:
 
    ```
    [   0.3xx] Pocket Wormhole 00.01 (<commit>)
@@ -76,96 +79,66 @@ The last run each test passed in, filled in after each run (see
    [   0.3xx] platform: touch UI yes, save transfer no, running FTL none
    [   0.4xx] std::filesystem: ftl.dat found, save folder found
    [   0.4xx] ftl.dat: ux0:data/pocketwormhole/ftl.dat, from ux0:data/pocketwormhole/ProjectWormhole/ftl-path.txt
-   ...
-   [   2.4xx] memory free: user 231424 KB, cdram 113664 KB, phycont 26624 KB
-   [   3.8xx] vitaGL: ready in 13xx ms
-   [   4.6xx] image: img/main_menus/main_base2.png, 1280x720 (texture 2048x1024), loaded in 7xx ms
-   [   5.1xx] font: fonts/HL1.font, line spacing 11, top 6, loaded in 5xx ms
-   ...
-   [   6.6xx] first frame (drawn in 14xx ms, shaders compiled)
+   [   0.4xx] memory free: user 230400 KB, cdram 113664 KB, phycont 26624 KB
+   [   1.8xx] vitaGL: ready in 13xx ms
+   [   1.7xx] scaling: texture (1280x720, drawn at 0.75, linear)
+   [   2.7xx] game: init in 97x ms
+   [   2.7xx] state: main menu
+   [   4.3xx] first frame (150x ms, shaders compiled)
    ```
 
    `<commit>` is the one the build was made from (`git log -1`). The
    `std::filesystem` line checks that it works on the Vita: `ftl.dat` is
-   `found` when it's there (`missing` in T2's amber case). On the app's
-   first start, the save folder is `missing`, and the next line is
+   `found` when it's there (`missing` in T2's case without it). On the
+   app's first start, the save folder is `missing`, and the next line is
    `ftl.dat: ux0:data/pocketwormhole/ftl.dat, now written in
    ux0:data/pocketwormhole/ProjectWormhole/ftl-path.txt`: the app creates
-   the folder and that file (240 ms on 2026-12-20, 18 ms on later starts).
+   the folder and that file.
 
 ### T2 the game's data
 
-1. With `ftl.dat` in place, start the app.
-2. Pass: the screen shows the top-left 960×544 of FTL's main menu
-   picture, drawn by the engine's renderer: the planet, the orange ships
-   and the "F" of "FTL" on the right edge. The log says:
-
-   ```
-   ftl.dat: <N> files, indexed in <ms> ms
-   ftl.dat: data/blueprints.xml parsed in <ms> ms: <FTL> with <E> elements
-   ftl.dat: <X> XML files (<KB> KB): read in <ms> ms, parsed in <ms> ms
-   ...
-   image: img/main_menus/main_base2.png, 1280x720 (texture 2048x1024), loaded in <ms> ms
-   font: fonts/HL1.font, line spacing 11, top 6, loaded in <ms> ms
-   font: fonts/HL2.font, line spacing 12, top 7, loaded in <ms> ms
-   font: fonts/JustinFont12Bold.font, line spacing 19, top 12, loaded in <ms> ms
-   text: 5193 English strings in <ms> ms; continue is "Continue..."
-   animations: 315 animations, 47 weapon animations in <ms> ms
-   animation: explosion_big2, 9 frames of 64x64, 0.08 s each, img/effects/explosion_big2.png loaded in <ms> ms
-   ```
-
-   (`top` is font-data-override.xml's `lineTop`: another number means the
-   overrides weren't read. On 2026-12-21: HL1 in 512 ms, as the first font
-   makes the first image renderer, which links its shader programme; HL2
-   in 11 ms, JustinFont12Bold in 24 ms; the text in 198 ms, the
-   animations in 36 ms and the explosion's sheet in 23 ms. The numbers are
-   the Steam copy's, build 4710954.) Top-left, on a dark box, in FTL's fonts:
-   "POCKET WORMHOLE" large (HL2 at twice its size), "MISS RESIST -12" in
-   white on dark red outlines (HL2 over HL1, as the game's damage text),
-   the version line, and a paragraph wrapped on its words and centred, its
-   last character a `?` (a ✓ the font lacks). Under the square, its place
-   (`480, 272` at the start), which follows it. Under the box, a line of
-   the game's own text in amber, from ftl.dat's English files: `Continue...
-   / Intruders on board / JUMP / More System Power` (a `could not find:`
-   there is a key missing). On the right, at the top, an explosion from
-   ftl.dat's animations (64×64), playing in a loop.
-
-   Press △: the whole picture, scaled to 960×540 and smooth (linear
-   filtering): "FTL" whole at the top right, "© 2012 Subset Games" at the
-   bottom, and a green line under it (the background, 4 rows). The log says
-   `view: scaled`; △ again goes back, `view: 1:1`.
-
-   With the Steam copy of FTL (build 4710954): N is 3219 (the same as
-   `tests/datafile/run.sh` gives for that file on the PC), E is 142, and X
-   is 119 (9566 KB). On 2026-12-20: indexed in 137 ms, `blueprints.xml` in
-   22 ms, the XML read in 1288 ms and parsed in 530 ms; on 2026-12-21, the
-   picture loaded in 700 ms. Note the times in the run's report: several
-   times these is a failure.
-3. Without it (rename it on the Vita to `ftl.dat.off`, asked first, and back
-   afterwards, asked too): the screen is **amber** and the log says
-   `ftl.dat: missing (ux0:data/pocketwormhole/ftl.dat, and none in
-   ux0:data/pocketwormhole/ProjectWormhole/ftl-path.txt)`.
-4. **Red** means the file is there but can't be read; the log says why.
-5. A black screen then the system's error (C2-12828-1, a core file in
-   `ux0:data/`) is a crash: the log's last line says how far it got. A
-   `draw:` line instead means the renderer failed (a shader's error comes
-   with its log), and the app left after 5 s.
+1. With `ftl.dat` in place, start the app: T1's menu. `game: init` opens
+   `ftl.dat` and loads the menu's pictures from it.
+2. Without it (rename it on the Vita to `ftl.dat.off`, asked first, and back
+   afterwards, asked too): the datafile selection, on light grey, in
+   Roboto (the engine's own font): "Select an FTL datafile", the
+   explanation (it names
+   `ux0:data/pocketwormhole/ProjectWormhole/ftl-path.txt`), a line, then
+   "No auto-detected FTL installations". The log says `ftl.dat: missing
+   (ux0:data/pocketwormhole/ftl.dat, and none in
+   ux0:data/pocketwormhole/ProjectWormhole/ftl-path.txt)`, then
+   `state: datafile select` (on 2026-12-21: `game: init in 565 ms`).
+   No Quit there: close the app from LiveArea. Then rename `ftl.dat` back:
+   `ftl-path.txt` is left as it was.
+3. `game: init failed: <why>` means the game couldn't start (a broken
+   `ftl.dat`, a picture missing from it): the app leaves after 5 s.
+4. A black screen then the system's error (C2-12828-1, a core file in
+   `ux0:data/`) is a crash: the log's last line says how far it got.
 
 ### T3 input
 
-1. Push the left stick each way: the square moves that way, and stops at
-   the screen's edges (a shot at each edge).
-2. Touch the front screen at a point (`touch 200 150`): the square jumps
-   there, and the log says `touch 200 150`.
-3. Press ×, ○, □, △, then the D-pad's four arrows, L and R: each is a log
-   line, `press CROSS`, `press CIRCLE`, `press SQUARE`, `press TRIANGLE`,
-   `press UP`... in the order pressed, once per press.
+1. Hold a finger on NEW GAME (`touch` only taps: a press without a lift
+   needs a `swipe` that ends there, or a shot during the touch): it lights
+   up. TUTORIAL, STATS, OPTIONS and CREDITS never light up (they do nothing
+   yet, as in the parent).
+2. Tap NEW GAME: the log says `touch <x> <y>: game <gx> <gy>` (the
+   screen's place, then the game's: x × 4/3, (y − 2) × 4/3), then
+   `exception in input: Not ported yet: the hangar (SelectShipState)`. The
+   menu stays. A tap on TUTORIAL logs only its `touch` line. On
+   2026-12-21: NEW GAME at `touch 820 230: game 1093 304`, QUIT at
+   `touch 868 462: game 1157 613`.
+3. A shot: the menu is the right way up, even and a little soft (the
+   game's 1280×720 drawn at 0.75, filtered). A black screen, or the logo's
+   letters with dark inner edges, is a failure (see TODO.md, step 5).
+4. Press ×, ○, □, △, then the D-pad's four arrows, L, R and SELECT: each is a log
+   line, `press CROSS`, `press CIRCLE`... in the order pressed, once per
+   press (○ is the game's ESCAPE, which the menu ignores).
 
 ### T4 quit
 
-1. Press START.
+1. Tap QUIT.
 2. Pass: back on LiveArea within a second, and the log ends with
-   `press START` then `quit`.
+   `game: exit` then `quit`.
 3. Leave it running 20 s first: the log has an `fps` line every 10 s,
    near 60.
 
@@ -181,17 +154,15 @@ The last run each test passed in, filled in after each run (see
   the SDK's vitaGL (see TODO.md).
 - The first `fps` line lower than the rest (51 to 54): its 10 s count the
   splash's second, before the first frame.
-- With `vitactl stick`, the square drifts a little on the other axis: about
-  45 px down while pushed right for 1.5 s, 26 px left while pushed down for
-  1 s. The Vita's own left stick rests at about 121,136 (`vitactl status`),
-  and the round dead zone lets that through once the stick is pushed.
-- The `fps` lines after the first: 59.9 (2026-12-20), with the picture
-  1:1 or scaled too (2026-12-21).
-- `first frame` about 1.4 s after the fonts (2026-12-21): vitaGL's splash
-  (1 s), and the colour shader programme, linked on the first draw
-  (0.44 s, see TODO.md); the image one is linked by the first font. Before
-  the fonts (or without `ftl.dat`), both are linked on the first draw:
-  1.9 s.
+- `first frame` about 1.5 s after `state:`: vitaGL's splash (1 s), and
+  the colour shader programme, linked on the first draw (0.44 s, see
+  TODO.md); the image one is linked by the menu's first picture, in
+  `game: init` (970 ms, with `ftl.dat`'s index and the pictures).
+- The first `fps` line about 51 (2026-12-21): its 10 s count the first
+  frame's wait. The next ones: 59.9.
+- `exception in input: Not ported yet: ...` after a tap on NEW GAME or
+  CONTINUE: the hangar and the saves aren't ported yet. `(the last
+  exception again, <n> times)` counts the same message repeated.
 - The first `fps` line (51.5 on 2026-12-21) counts the first frame's wait:
   the next ones say 59.9.
 
@@ -201,13 +172,16 @@ The last run each test passed in, filled in after each run (see
 |---|---|
 | `src/engine/Datafile.*`, `third_party/pugixml/` | `tests/datafile/run.sh` (with `ftl.dat` too), then T2 |
 | `src/engine/sys/PlatformSpecific.*`, `src/engine/game/SaveProfile.h` | `tests/platformspecific/run.sh`, then T1 |
-| `src/engine/game/MainGame.*` | `tests/maingame/run.sh`, `tests/datafile/run.sh`, then T1 and T2 (the amber case too) |
-| `src/engine/math/`, `src/engine/Kotlin.h` | `tests/math/run.sh`, `tests/rendering/run.sh`, `tests/font/run.sh`, then T2 (both views) |
-| `src/engine/Translator.*`, `Animations.*`, `AnimationSpec.h`, `JDOM.h`, `Utils.*`, `app/src/main/assets/resources/assets/lang/` | `tests/data/run.sh` (with `ftl.dat` too), then T2 (the text and the explosion) with the resources on the Vita |
-| `src/engine/SILFontLoader.*`, `FontOverrideData.*`, `Utils.*`, `app/src/main/assets/resources/assets/font-data-override.xml` | `tests/font/run.sh`, then T2 (the text) with the resources on the Vita |
-| `src/engine/rendering/`, `src/engine/math/Matrix3f.h`, `src/slick/`, `src/engine/sys/ResourceContext.*`, `XftlResources.*` | `tests/rendering/run.sh`, then T2 (both views) and T3 |
+| `src/engine/game/MainGame.*` | `tests/maingame/run.sh`, `tests/mainmenu/run.sh`, `tests/datafile/run.sh`, then T1 and T2 (without `ftl.dat` too) |
+| `src/engine/game/MainMenuState.*`, `src/engine/sys/Game.h`, `GameContainer.h`, `Input.h`, `src/slick/InputListener.h`, `src/slick/util/` | `tests/mainmenu/run.sh`, then T1, T3 and T4 |
+| `src/engine/sys/DatafileSelectState.*`, `FTLFinder.*`, `app/src/main/assets/resources/baked/` | `tests/mainmenu/run.sh`, then T2 without `ftl.dat` |
+| `src/engine/math/`, `src/engine/Kotlin.h` | `tests/math/run.sh`, `tests/rendering/run.sh`, `tests/font/run.sh`, `tests/mainmenu/run.sh`, then T1 and T3 |
+| `src/engine/Translator.*`, `Animations.*`, `AnimationSpec.h`, `JDOM.h`, `Utils.*`, `app/src/main/assets/resources/assets/lang/` | `tests/data/run.sh` (with `ftl.dat` too), then T2 without `ftl.dat` (its text is `Translator`'s) with the resources on the Vita. The game's own text and animations wait for the hangar |
+| `src/engine/SILFontLoader.*`, `FontOverrideData.*`, `Utils.*`, `app/src/main/assets/resources/assets/font-data-override.xml` | `tests/font/run.sh`, then T2 without `ftl.dat` (Roboto) with the resources on the Vita. FTL's fonts wait for the hangar |
+| `src/engine/rendering/`, `src/engine/math/Matrix3f.h`, `src/slick/`, `src/engine/sys/ResourceContext.*`, `XftlResources.*` | `tests/rendering/run.sh`, `tests/mainmenu/run.sh`, then T1 and T3 |
 | `app/src/main/assets/resources/` (the shaders) | `tests/rendering/run.sh`, then T2 with the new resources on the Vita (see [Before you start](#before-you-start)) |
-| `src/vita/main.cpp`, `CMakeLists.txt`, `vita/` | T1 to T4 |
+| `src/vita/VitaInput.*` | `tests/mainmenu/run.sh`, then T3 and T4 |
+| `src/vita/` (the rest), `CMakeLists.txt`, `vita/` | T1 to T4 |
 | `vita/sce_sys/` (pictures, LiveArea) | install the vpk again, and look at the bubble and the LiveArea: T1 |
 
 ## Not covered here
@@ -227,6 +201,14 @@ whole engine with AddressSanitizer and UBSan.
   to nothing, to a folder, with whitespace around the path (as Java's
   `String.strip()` removes it), unreadable, and the `XFTL_DATAFILE`
   override.
+- `tests/mainmenu/run.sh`: the game's loop of states (`MainGame`), its
+  main menu and its datafile selection, driven by the Vita's `VitaInput`
+  as on the Vita. `VitaInput`'s events and their order (a tap, a small
+  move, a drag, a touch before the last release, keys, a listener that
+  switches the listeners); the menu on a small `ftl.dat` made here (its
+  pictures and buttons where the parent puts them, a finger lighting
+  START, START and CONTINUE not ported yet, TUTORIAL doing nothing, QUIT
+  exiting); without `ftl.dat`, the datafile selection drawn in Roboto.
 - `tests/platformspecific/run.sh`: the engine's `PlatformSpecific`.
   `VitaPlatform`'s paths on the Vita and after `setBaseDir`, and its
   settings (touch UI, no save transfer, no running FTL).

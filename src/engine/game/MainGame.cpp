@@ -7,6 +7,13 @@
 #include <stdexcept>
 #include <string>
 
+#include "engine/Datafile.h"
+#include "engine/game/MainMenuState.h"
+#include "engine/rendering/Graphics.h"
+#include "engine/rendering/ShaderProgramme.h"
+#include "engine/sys/DatafileSelectState.h"
+#include "engine/sys/GameContainer.h"
+#include "engine/sys/Input.h"
 #include "engine/sys/PlatformSpecific.h"
 
 namespace xftl::game {
@@ -115,6 +122,134 @@ std::optional<std::filesystem::path> MainGame::findFtlDat() {
     }
 
     return path;
+}
+
+MainGame::MainGame(CommandLineArgs args) : commandLineArgs_(std::move(args)) {}
+
+MainGame::~MainGame() = default;
+
+void MainGame::init(sys::GameContainer &gc) {
+    gameContainer_ = &gc;
+
+    // (Not ported yet: profile = loadProfile())
+
+    // If we don't have a valid ftl.dat file to use, open the selection screen
+    if (!loadDatafile()) {
+        switchToDatafileSelect();
+        return;
+    }
+
+    if (commandLineArgs_.newGameShip) {
+        // Switch right into a new game
+        throw std::logic_error("Not ported yet: starting a new game (InGameState)");
+    } else if (commandLineArgs_.debugLoad) {
+        throw std::logic_error("Not ported yet: loading a debug save (InGameState)");
+    } else {
+        // Otherwise, open the main menu (issue #2) - which offers to
+        // continue a saved run or start a new one in the hangar.
+        switchToMainMenu();
+    }
+}
+
+void MainGame::shutdown() {
+    // The state and content might be null if there was an exception during
+    // initialisation, as this will be run in a finally block.
+    // If we throw an exception here, it'll hide the original one that
+    // caused the crash in the first place.
+    if (currentState_)
+        currentState_->shutdown();
+
+    // (Not ported yet: content.freeResources())
+}
+
+void MainGame::switchToShipSelect() {
+    // This may have been called by DatafileSelectState
+    if (!vanillaDatafile_)
+        loadDatafile();
+
+    throw std::logic_error("Not ported yet: the hangar (SelectShipState)");
+}
+
+void MainGame::switchToMainMenu() { setCurrentState(std::make_unique<MainMenuState>(*this, datafile_)); }
+
+bool MainGame::hasRunSave() const {
+    std::error_code error;
+    return std::filesystem::exists(getRunSavePath(), error) || std::filesystem::exists(getVanillaSavePath(), error);
+}
+
+std::filesystem::path MainGame::getVanillaSavePath() const {
+    return sys::PlatformSpecific::INSTANCE().saveGamePath() / "continue.sav";
+}
+
+void MainGame::continueSavedRun() { throw std::logic_error("Not ported yet: continuing a saved run"); }
+
+void MainGame::exitGame() { gameContainer_->exit(); }
+
+void MainGame::switchToDatafileSelect() { setCurrentState(std::make_unique<sys::DatafileSelectState>(*this)); }
+
+void MainGame::update(sys::GameContainer &gc, float dt) {
+    retiredStates_.clear();
+
+    currentState_->update(gc, dt);
+
+    // (Not ported yet: saving the profile when it's dirty)
+}
+
+void MainGame::render(sys::GameContainer &gc, rendering::Graphics &g) {
+    // When we use shaders, we have to transform from pixels to NDC
+    // If this is set wrong, all the text etc will be transformed wrong.
+    rendering::ShaderProgramme::SHADER_SCREEN_SIZE.set(gameContainer_->width(), gameContainer_->height());
+
+    // Reset the transform from last frame, in case there was a transform
+    // call that wasn't inside a pushTransform block.
+    g.loadIdentityMatrix();
+
+    currentState_->render(gc, g);
+
+    // Check there aren't any mismatched pushTransform/popTransform calls.
+    g.checkNoPushedTransforms();
+
+    // Update the mouse cursor, if required.
+    const rendering::Cursor *newCursor = currentState_->getCurrentCursor();
+    if (newCursor != currentCursor_) {
+        gc.setCursor(newCursor);
+        currentCursor_ = newCursor;
+    }
+}
+
+void MainGame::setCurrentState(std::unique_ptr<GameState> currentState) {
+    if (currentState_) {
+        currentState_->shutdown();
+        retiredStates_.push_back(std::move(currentState_));
+    }
+
+    currentState_ = std::move(currentState);
+
+    gameContainer_->input().removeAllListeners();
+    gameContainer_->input().addListener(currentState_.get());
+
+    currentState_->init(*gameContainer_);
+}
+
+std::filesystem::path MainGame::getRunSavePath() const {
+    return sys::PlatformSpecific::INSTANCE().saveGamePath() / "run-save.xml";
+}
+
+bool MainGame::loadDatafile() {
+    std::optional<std::filesystem::path> ftlDat = findFtlDat();
+    if (!ftlDat) {
+        switchToDatafileSelect();
+        return false;
+    }
+    vanillaDatafile_ = std::make_shared<VanillaDatafile>(ftlDat->string());
+
+    // TODO make mods adjustable in the ship select screen
+    // (Mods aren't ported yet: Datafile.loadWithMods is the vanilla files)
+    datafile_ = std::make_shared<Datafile>(vanillaDatafile_);
+
+    // (Not ported yet: content = new InGameState.GameContent(datafile, true))
+
+    return true;
 }
 
 } // namespace xftl::game
