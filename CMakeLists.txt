@@ -39,16 +39,36 @@ add_compile_options(-Wall -Wextra -O2 -g -mcpu=cortex-a9 -mfpu=neon)
 add_library(pugixml STATIC third_party/pugixml/pugixml.cpp)
 target_include_directories(pugixml PUBLIC third_party/pugixml)
 
-# The engine's port (src/engine): portable C++, also built on the PC by tests/
+# The engine's port (src/engine) and the parts of Slick it uses (src/slick):
+# portable C++, also built on the PC by tests/ (which take every .cpp there)
 add_library(engine STATIC
 	src/engine/Datafile.cpp
 	src/engine/game/MainGame.cpp
-	src/engine/sys/PlatformSpecific.cpp)
+	src/engine/rendering/BulkColourRenderer.cpp
+	src/engine/rendering/BulkImageRenderer.cpp
+	src/engine/rendering/BulkRenderer.cpp
+	src/engine/rendering/Colour.cpp
+	src/engine/rendering/Graphics.cpp
+	src/engine/rendering/Image.cpp
+	src/engine/rendering/ShaderProgramme.cpp
+	src/engine/rendering/Texture.cpp
+	src/engine/rendering/TextureLoader.cpp
+	src/engine/sys/PlatformSpecific.cpp
+	src/engine/sys/ResourceContext.cpp
+	src/engine/sys/XftlResources.cpp
+	src/slick/opengl/ImageData.cpp
+	src/slick/opengl/PNGImageData.cpp)
 target_include_directories(engine PUBLIC src)
-target_link_libraries(engine PUBLIC pugixml)
+# The engine's GL calls are vitaGL's, linked into the app below
+target_link_libraries(engine PUBLIC pugixml png z)
 
 add_executable(pocketwormhole src/vita/main.cpp)
 target_include_directories(pocketwormhole PRIVATE ${CMAKE_BINARY_DIR}/generated)
+# vita-elf-create adds about 3 KB of SCE data after the code; the SDK's linker
+# script then puts the data segment at the next 64 KB, which may leave less
+# room than that ("segment 1 overlaps", 2026-12-21). __sce_headroom, which the
+# script reads, always leaves 4 KB.
+target_link_options(pocketwormhole PRIVATE -Wl,--defsym=__sce_headroom=0x1000)
 target_link_libraries(pocketwormhole
 	engine
 	vitaGL vitashark SceShaccCgExt taihen_stub SceShaccCg_stub mathneon

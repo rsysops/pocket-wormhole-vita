@@ -43,7 +43,18 @@ merge, and what they change in the engine is ported by hand.
     interface, an abstract class; an `object`, a class with one static
     instance (`VitaPlatform::instance()`), and a companion object's members
     are static (`PlatformSpecific::INSTANCE()`);
-  - a lambda parameter is a `std::function`;
+  - a lambda parameter is a `std::function` (or a template, where Kotlin
+    inlines it: `Graphics.drawBatched`);
+  - an object several others share (a `Texture`, under many `Image`s) is a
+    `std::shared_ptr`; a small class of values (`Colour`) is a C++ value,
+    copied, and code that relies on sharing a mutable one must say so;
+  - `AutoCloseable.close()` stays a `close()`, not run by the destructor:
+    GL objects may outlive the GL context;
+  - a name that is a C++ keyword gets a longer one (`register` is
+    `registerResource`);
+  - the parent's copy of Slick (`org.newdawn.slick`) is the namespace
+    `slick` in `src/slick/`, and its Java classes keep their getters'
+    names (`getWidth()`);
   - JDOM's `Document` and `Element` are pugixml's `xml_document` and
     `xml_node` (`third_party/pugixml/`);
   - an `InputStream` over bytes already read isn't ported: callers take the
@@ -101,11 +112,12 @@ need the same in the Vita's input. Read the commit before skipping it.
 What *is* ported besides the engine (`xyz/znix/xftl/`):
 
 - `org/newdawn/slick/`: the few Slick2D classes the engine uses (geometry,
-  the image decoders' interfaces), as part of the engine's rendering;
+  the image decoders' interfaces), in `src/slick/`;
 - `net/vhati/`: Slipstream's mod patching, only when mods come (late);
 - `app/src/main/assets/resources/`: xftl's own data (the four GLSL shaders,
-  UI layouts, fonts, language files). It goes into the vpk; the shaders are
-  rewritten for vitaGL.
+  UI layouts, fonts, language files). It goes into the vpk as it is
+  (`vita/vita.cmake`, only the shaders so far), and `ShaderProgramme`
+  converts the shaders when it loads them.
 
 ## The map
 
@@ -114,8 +126,31 @@ One row per ported file. The parent's path comes first, in backquotes, and
 
 | Parent | C++ | Ported | Notes |
 |---|---|---|---|
-| `app/src/main/java/xyz/znix/xftl/Datafile.kt` | `src/engine/Datafile.h`, `.cpp` | all but mods, `readImage`, `open` | reads with `read()`, not `fread()` (see the file); without mods, the vanilla files |
+| `app/src/main/java/xyz/znix/xftl/Datafile.kt` | `src/engine/Datafile.h`, `.cpp` | all but mods, `open` | reads with `read()`, not `fread()` (see the file); without mods, the vanilla files |
 | `app/src/main/java/xyz/znix/xftl/FTLFile.kt` | `src/engine/FTLFile.h` | all | |
 | `app/src/main/java/xyz/znix/xftl/game/MainGame.java` | `src/engine/game/MainGame.h`, `.cpp` | `findFtlDat` only | without the Java system property `xftl.datafile-path` (the `XFTL_DATAFILE` variable stays). The Vita's side of `MainActivity` (ftl-path.txt pointed at `ux0:data/pocketwormhole/ftl.dat`) is in `src/vita/main.cpp` |
 | `app/src/main/java/xyz/znix/xftl/game/SaveProfile.kt` | `src/engine/game/SaveProfile.h` | `PROFILE_NAME` only | |
+| `app/src/main/java/xyz/znix/xftl/math/Matrix3f.kt` | `src/engine/math/Matrix3f.h` | all | the other math classes (points) aren't ported yet |
+| `app/src/main/java/xyz/znix/xftl/rendering/BulkColourRenderer.kt` | `src/engine/rendering/BulkColourRenderer.h`, `.cpp` | all | |
+| `app/src/main/java/xyz/znix/xftl/rendering/BulkImageRenderer.kt` | `src/engine/rendering/BulkImageRenderer.h`, `.cpp` | all | |
+| `app/src/main/java/xyz/znix/xftl/rendering/BulkRenderer.kt` | `src/engine/rendering/BulkRenderer.h`, `.cpp` | all | `std::vector`s for the vertices and indices (no `checkSize`) |
+| `app/src/main/java/xyz/znix/xftl/rendering/Colour.kt` | `src/engine/rendering/Colour.h`, `.cpp` | all | a value: copied where Kotlin shares the object |
+| `app/src/main/java/xyz/znix/xftl/rendering/Graphics.kt` | `src/engine/rendering/Graphics.h`, `.cpp` | all | `tooltip` is a pointer to a declared, not yet ported, `ITooltipProvider` |
+| `app/src/main/java/xyz/znix/xftl/rendering/Image.kt` | `src/engine/rendering/Image.h`, `.cpp` | all but `imageSize`, `draw(IPoint)` | those need the points |
+| `app/src/main/java/xyz/znix/xftl/rendering/Renderable.kt` | `src/engine/rendering/Renderable.h` | all | |
+| `app/src/main/java/xyz/znix/xftl/rendering/ShaderProgramme.kt` | `src/engine/rendering/ShaderProgramme.h`, `.cpp` | all | on the Vita, the shaders become GLSL ES 1.00 (`toGlsl100Shader`): vitaGL crashes linking the ES 3.00 ones; compile and link errors carry the shader's log |
+| `app/src/main/java/xyz/znix/xftl/rendering/Texture.kt` | `src/engine/rendering/Texture.h`, `.cpp` | all | |
+| `app/src/main/java/xyz/znix/xftl/rendering/TextureLoader.kt` | `src/engine/rendering/TextureLoader.h`, `.cpp` | all | the work on the pixels is in `prepareTextureData`, for the PC test |
+| `app/src/main/java/xyz/znix/xftl/sys/ResourceContext.kt` | `src/engine/sys/ResourceContext.h`, `.cpp` | all | `register` (a C++ keyword) is `registerResource`; holds `shared_ptr`s |
+| `app/src/main/java/xyz/znix/xftl/sys/XftlResources.kt` | `src/engine/sys/XftlResources.h`, `.cpp` | all | returns the bytes; `directoryOpener` reads a folder (the Vita: `app0:resources`) |
+| `app/src/main/java/org/newdawn/slick/opengl/ImageData.java` | `src/slick/opengl/ImageData.h` | all | |
+| `app/src/main/java/org/newdawn/slick/opengl/LoadableImageData.java` | `src/slick/opengl/ImageData.h` | all | takes the file's bytes |
+| `app/src/main/java/org/newdawn/slick/opengl/InternalTextureLoader.java` | `src/slick/opengl/ImageData.h`, `.cpp` | all | |
+| `app/src/main/java/org/newdawn/slick/opengl/ImageDataFactory.java` | `src/slick/opengl/ImageData.h`, `.cpp` | all | makes a `PNGImageData` |
+| `app/src/main/java/org/newdawn/slick/opengl/AndroidImageData.java` | `src/slick/opengl/PNGImageData.h`, `.cpp` | the PNG path | libpng decodes; no other format (Android's `BitmapFactory`) |
+| `app/src/main/java/org/newdawn/slick/opengl/PNGDecoder.java` | libpng, in `src/slick/opengl/PNGImageData.cpp` | replaced | libpng reads every PNG kind, the indexed ones of FTL and Multiverse too; no gamma, as `PNGDecoder` |
+| `app/src/main/assets/resources/shaders/colour_frag.glsl` | the vpk, `resources/shaders/` | as it is | converted when loaded (`ShaderProgramme`) |
+| `app/src/main/assets/resources/shaders/colour_vert.glsl` | the vpk, `resources/shaders/` | as it is | converted when loaded (`ShaderProgramme`) |
+| `app/src/main/assets/resources/shaders/image_rect_frag.glsl` | the vpk, `resources/shaders/` | as it is | converted when loaded (`ShaderProgramme`) |
+| `app/src/main/assets/resources/shaders/image_rect_vert.glsl` | the vpk, `resources/shaders/` | as it is | converted when loaded (`ShaderProgramme`) |
 | `app/src/main/java/xyz/znix/xftl/sys/PlatformSpecific.kt` | `src/engine/sys/PlatformSpecific.h`, `.cpp` | all | `AndroidPlatform` becomes `VitaPlatform`: base folder `ux0:data/pocketwormhole`, touch UI, no `saveTransfer` (the save folder is reachable as it is) |

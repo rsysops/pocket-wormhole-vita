@@ -4,9 +4,10 @@
 // (docs/TODO.md). What each part should show: docs/TESTING.md, T1 to T4.
 //
 // It writes ux0:data/pocketwormhole/log.txt, anew each run, and reads
-// ftl.dat from that folder. The screen:
-//   green  ftl.dat read             amber  no ftl.dat
-//   red    ftl.dat can't be read
+// ftl.dat from that folder. It draws with the engine's renderer (Graphics):
+//   FTL's main menu picture, from ftl.dat: at 1:1 (its top-left 960x544),
+//                    or scaled to the screen; TRIANGLE switches
+//   amber  no ftl.dat               red  ftl.dat can't be read
 // A white square follows the left stick and jumps to a finger. START quits.
 #include <psp2/ctrl.h>
 #include <psp2/io/stat.h>
@@ -26,6 +27,11 @@
 
 #include "engine/Datafile.h"
 #include "engine/game/MainGame.h"
+#include "engine/rendering/Graphics.h"
+#include "engine/rendering/Image.h"
+#include "engine/rendering/ShaderProgramme.h"
+#include "engine/sys/ResourceContext.h"
+#include "engine/sys/XftlResources.h"
 #include "engine/sys/PlatformSpecific.h"
 #include "version.h"
 
@@ -127,13 +133,21 @@ bool findFtlDat() {
 
 enum class DataState { Read, Missing, Broken };
 
+// ftl.dat, kept open once checkData has read it
+std::unique_ptr<xftl::Datafile> datafile;
+
+// The picture the app shows, and its size in the game's 1280x720
+const char *const MENU_IMAGE = "img/main_menus/main_base2.png";
+const int GAME_W = 1280;
+
 DataState checkData() {
     try {
         if (!findFtlDat())
             return DataState::Missing;
         double start = seconds();
         std::shared_ptr<xftl::VanillaDatafile> vanilla = xftl::VanillaDatafile::createWithDefaultPath();
-        xftl::Datafile df(vanilla);
+        datafile = std::make_unique<xftl::Datafile>(vanilla);
+        xftl::Datafile &df = *datafile;
         logLine("ftl.dat: %u files, indexed in %.0f ms", unsigned(df.getAllFiles().size()), (seconds() - start) * 1000);
 
         const xftl::FTLFile *blueprints = df.getOrNull("data/blueprints.xml");
@@ -190,17 +204,6 @@ const Button BUTTONS[] = {
     {SCE_CTRL_RTRIGGER, "R"}, {SCE_CTRL_SELECT, "SELECT"}, {SCE_CTRL_START, "START"},
 };
 
-void square(float x, float y) {
-    float h = SQUARE / 2;
-    glColor3f(1.0f, 1.0f, 1.0f);
-    glBegin(GL_TRIANGLE_FAN);
-    glVertex2f(x - h, y - h);
-    glVertex2f(x + h, y - h);
-    glVertex2f(x + h, y + h);
-    glVertex2f(x - h, y + h);
-    glEnd();
-}
-
 float clamp(float v, float lo, float hi) { return v < lo ? lo : v > hi ? hi : v; }
 
 } // namespace
@@ -247,17 +250,39 @@ int main() {
     sceCtrlSetSamplingMode(SCE_CTRL_MODE_ANALOG_WIDE);
     sceTouchSetSamplingState(SCE_TOUCH_PORT_FRONT, SCE_TOUCH_SAMPLING_STATE_START);
 
-    glMatrixMode(GL_PROJECTION);
-    glLoadIdentity();
-    glOrthof(0, SCREEN_W, SCREEN_H, 0, -1, 1);
-    glMatrixMode(GL_MODELVIEW);
-    glLoadIdentity();
+    // The engine's resources (its shaders) are in the vpk
+    xftl::sys::XftlResources::opener = xftl::sys::XftlResources::directoryOpener("app0:resources");
 
-    switch (data) {
-    case DataState::Read: glClearColor(0.10f, 0.50f, 0.20f, 1.0f); break;    // green
-    case DataState::Missing: glClearColor(0.80f, 0.50f, 0.05f, 1.0f); break; // amber
-    case DataState::Broken: glClearColor(0.70f, 0.10f, 0.10f, 1.0f); break;  // red
+    // The base GL state, as the parent's AndroidGameContainer sets it up,
+    // and the engine's drawing in screen pixels
+    glDisable(GL_DEPTH_TEST);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    xftl::rendering::ShaderProgramme::SHADER_SCREEN_SIZE.x = SCREEN_W;
+    xftl::rendering::ShaderProgramme::SHADER_SCREEN_SIZE.y = SCREEN_H;
+    xftl::rendering::Graphics g;
+    g.markCurrentImageTransformSource();
+
+    xftl::rendering::Colour background = xftl::rendering::Colour(0.10f, 0.50f, 0.20f); // green
+    if (data == DataState::Missing)
+        background = xftl::rendering::Colour(0.80f, 0.50f, 0.05f); // amber
+    else if (data == DataState::Broken)
+        background = xftl::rendering::Colour(0.70f, 0.10f, 0.10f); // red
+
+    // FTL's main menu picture, from ftl.dat
+    xftl::sys::ResourceContext resources;
+    std::optional<xftl::rendering::Image> menu;
+    if (datafile) {
+        try {
+            double start = seconds();
+            menu = datafile->readImage(resources, (*datafile)[MENU_IMAGE]);
+            logLine("image: %s, %dx%d (texture %dx%d), loaded in %.0f ms", MENU_IMAGE, menu->width, menu->height,
+                    menu->texture->rawTextureWidth, menu->texture->rawTextureHeight, (seconds() - start) * 1000);
+        } catch (const std::exception &e) {
+            logLine("image: %s: %s", MENU_IMAGE, e.what());
+        }
     }
+    bool scaled = false;
 
     float x = SCREEN_W / 2.0f, y = SCREEN_H / 2.0f;
     unsigned previous = 0;
@@ -278,6 +303,10 @@ int main() {
         }
         if (pressed & SCE_CTRL_START)
             quit(0);
+        if ((pressed & SCE_CTRL_TRIANGLE) && menu) {
+            scaled = !scaled;
+            logLine("view: %s", scaled ? "scaled" : "1:1");
+        }
 
         // The left stick, with a dead zone around its centre
         int dx = pad.lx - 128, dy = pad.ly - 128;
@@ -300,12 +329,34 @@ int main() {
         x = clamp(x, SQUARE / 2, SCREEN_W - SQUARE / 2);
         y = clamp(y, SQUARE / 2, SCREEN_H - SQUARE / 2);
 
-        glClear(GL_COLOR_BUFFER_BIT);
-        square(x, y);
+        // The first frame compiles the shaders: its errors (with the
+        // shader's log) go to the log, and the app leaves
+        double drawStart = seconds();
+        try {
+            g.clear(background);
+            if (menu) {
+                if (scaled) {
+                    // 1280x720 to 960x540: the bottom 4 rows show the background
+                    g.pushTransform();
+                    g.scale(float(SCREEN_W) / GAME_W, float(SCREEN_W) / GAME_W);
+                    menu->draw(0, 0);
+                    g.popTransform();
+                } else {
+                    menu->draw(0, 0);
+                }
+            }
+            g.colour = xftl::rendering::Colour::white;
+            g.fillRect(x - SQUARE / 2, y - SQUARE / 2, SQUARE, SQUARE);
+        } catch (const std::exception &e) {
+            logLine("draw: %s", e.what());
+            sceKernelDelayThread(5 * 1000 * 1000);
+            quit(1);
+        }
+        double drawTime = seconds() - drawStart;
         vglSwapBuffers(GL_FALSE);
         // The first frame waits for vitaGL's splash screen to fade out (1 s)
         if (!shown) {
-            logLine("first frame");
+            logLine("first frame (drawn in %.0f ms, shaders compiled)", drawTime * 1000);
             shown = true;
         }
 

@@ -1,19 +1,14 @@
 #!/usr/bin/env bash
-# Builds the engine's MainGame.findFtlDat (src/engine/game/MainGame.cpp) with
-# the PC's g++ and checks it in a folder of its own: ftl-path.txt missing (the
-# placeholder), pointing to a file, to nothing, to a folder, with whitespace
-# around the path, unreadable, and the XFTL_DATAFILE override.
+# Builds the engine's MainGame.findFtlDat (src/engine/game/MainGame.cpp) and
+# checks it in a folder of its own: ftl-path.txt missing (the placeholder),
+# pointing to a file, to nothing, to a folder, with whitespace around the
+# path, unreadable, and the XFTL_DATAFILE override. Runs in Docker
+# (tests/common.sh).
 # Usage: tests/maingame/run.sh
 set -euo pipefail
+source "$(dirname "$0")/../common.sh"
 
-cd "$(dirname "$0")/../.."
-
-OUT="$(mktemp -d)"
-trap 'chmod -R u+rwx "$OUT"; rm -rf "$OUT"' EXIT
-
-g++ -std=c++17 -O2 -g -Wall -Wextra -Werror -fsanitize=address,undefined -Isrc \
-    tests/maingame/maingame_test.cpp src/engine/game/MainGame.cpp src/engine/sys/PlatformSpecific.cpp \
-    -o "$OUT/maingame_test"
+build_test "$OUT/maingame_test" tests/maingame/maingame_test.cpp
 
 # findFtlDat's messages go to stderr: keep them out of the way
 if (unset XFTL_DATAFILE; "$OUT/maingame_test" "$OUT/work" 2>"$OUT/stderr.txt"); then

@@ -26,10 +26,10 @@ The last run each test passed in, filled in after each run (see
 
 | test | last pass | commit | build |
 |---|---|---|---|
-| T1 | 2026-12-20 | ca25451-dirty | app |
-| T2 | 2026-12-20 | ca25451-dirty | app |
-| T3 | 2026-12-20 | a177a60 | app |
-| T4 | 2026-12-20 | a177a60 | app |
+| T1 | 2026-12-21 | 0ef37c1-dirty | app |
+| T2 | 2026-12-21 | 0ef37c1-dirty | app |
+| T3 | 2026-12-21 | 0ef37c1-dirty | app |
+| T4 | 2026-12-21 | 0ef37c1-dirty | app |
 
 ## How to use it
 
@@ -45,7 +45,11 @@ The last run each test passed in, filled in after each run (see
 
 - The app is installed (`ux0:app/PWHL00001/`): from `build/pocketwormhole.vpk`
   the first time (VitaShell, × on it in `ux0:downloads/`), then by copying
-  `build/pocketwormhole.self` over `ux0:app/PWHL00001/eboot.bin`.
+  `build/pocketwormhole.self` over `ux0:app/PWHL00001/eboot.bin`. The
+  engine's resources (`resources/`, the shaders for now) come with the vpk:
+  when they change, install the vpk again, or copy them into
+  `ux0:app/PWHL00001/resources/` (as `unzip -l build/pocketwormhole.vpk`
+  lists them).
 - `ur0:data/libshacccg.suprx` is on the Vita: the shader compiler vitaGL
   needs, the one many ports ask for (System Shock's GPU renderer uses it
   too).
@@ -60,8 +64,8 @@ The last run each test passed in, filled in after each run (see
 ### T1 start-up
 
 1. Start Pocket Wormhole from LiveArea.
-2. Pass: the screen fills with one colour, with a white square in the
-   middle. The log's first lines:
+2. Pass: FTL's main menu picture (T2), or one colour without `ftl.dat`,
+   with a white square in the middle. The log's first lines:
 
    ```
    [   0.3xx] Pocket Wormhole 00.01 (<commit>)
@@ -75,7 +79,8 @@ The last run each test passed in, filled in after each run (see
    ...
    [   2.4xx] memory free: user 231424 KB, cdram 113664 KB, phycont 26624 KB
    [   3.8xx] vitaGL: ready in 13xx ms
-   [   4.9xx] first frame
+   [   4.5xx] image: img/main_menus/main_base2.png, 1280x720 (texture 2048x1024), loaded in 7xx ms
+   [   6.4xx] first frame (drawn in 19xx ms, shaders compiled)
    ```
 
    `<commit>` is the one the build was made from (`git log -1`). The
@@ -89,24 +94,38 @@ The last run each test passed in, filled in after each run (see
 ### T2 the game's data
 
 1. With `ftl.dat` in place, start the app.
-2. Pass: the screen is **green**, and the log says:
+2. Pass: the screen shows the top-left 960×544 of FTL's main menu
+   picture, drawn by the engine's renderer: the planet, the orange ships
+   and the "F" of "FTL" on the right edge. The log says:
 
    ```
    ftl.dat: <N> files, indexed in <ms> ms
    ftl.dat: data/blueprints.xml parsed in <ms> ms: <FTL> with <E> elements
    ftl.dat: <X> XML files (<KB> KB): read in <ms> ms, parsed in <ms> ms
+   ...
+   image: img/main_menus/main_base2.png, 1280x720 (texture 2048x1024), loaded in <ms> ms
    ```
+
+   Press △: the whole picture, scaled to 960×540 and smooth (linear
+   filtering): "FTL" whole at the top right, "© 2012 Subset Games" at the
+   bottom, and a green line under it (the background, 4 rows). The log says
+   `view: scaled`; △ again goes back, `view: 1:1`.
 
    With the Steam copy of FTL (build 4710954): N is 3219 (the same as
    `tests/datafile/run.sh` gives for that file on the PC), E is 142, and X
    is 119 (9566 KB). On 2026-12-20: indexed in 137 ms, `blueprints.xml` in
-   22 ms, the XML read in 1288 ms and parsed in 530 ms. Note the times in the
-   run's report: several times these is a failure.
+   22 ms, the XML read in 1288 ms and parsed in 530 ms; on 2026-12-21, the
+   picture loaded in 700 ms. Note the times in the run's report: several
+   times these is a failure.
 3. Without it (rename it on the Vita to `ftl.dat.off`, asked first, and back
    afterwards, asked too): the screen is **amber** and the log says
    `ftl.dat: missing (ux0:data/pocketwormhole/ftl.dat, and none in
    ux0:data/pocketwormhole/ProjectWormhole/ftl-path.txt)`.
 4. **Red** means the file is there but can't be read; the log says why.
+5. A black screen then the system's error (C2-12828-1, a core file in
+   `ux0:data/`) is a crash: the log's last line says how far it got. A
+   `draw:` line instead means the renderer failed (a shader's error comes
+   with its log), and the app left after 5 s.
 
 ### T3 input
 
@@ -142,7 +161,11 @@ The last run each test passed in, filled in after each run (see
   45 px down while pushed right for 1.5 s, 26 px left while pushed down for
   1 s. The Vita's own left stick rests at about 121,136 (`vitactl status`),
   and the round dead zone lets that through once the stick is pushed.
-- The `fps` lines after the first: 59.9 (2026-12-20).
+- The `fps` lines after the first: 59.9 (2026-12-20), with the picture
+  1:1 or scaled too (2026-12-21).
+- `first frame` about 1.9 s after `image:` (2026-12-21): vitaGL's splash
+  (1 s), and the two shader programmes, linked on the first draw (0.44 s
+  each, see TODO.md).
 
 ## Which tests for which change
 
@@ -151,12 +174,17 @@ The last run each test passed in, filled in after each run (see
 | `src/engine/Datafile.*`, `third_party/pugixml/` | `tests/datafile/run.sh` (with `ftl.dat` too), then T2 |
 | `src/engine/sys/PlatformSpecific.*`, `src/engine/game/SaveProfile.h` | `tests/platformspecific/run.sh`, then T1 |
 | `src/engine/game/MainGame.*` | `tests/maingame/run.sh`, `tests/datafile/run.sh`, then T1 and T2 (the amber case too) |
+| `src/engine/rendering/`, `src/engine/math/`, `src/slick/`, `src/engine/sys/ResourceContext.*`, `XftlResources.*` | `tests/rendering/run.sh`, then T2 (both views) and T3 |
+| `app/src/main/assets/resources/` (the shaders) | `tests/rendering/run.sh`, then T2 with the new resources on the Vita (see [Before you start](#before-you-start)) |
 | `src/vita/main.cpp`, `CMakeLists.txt`, `vita/` | T1 to T4 |
 | `vita/sce_sys/` (pictures, LiveArea) | install the vpk again, and look at the bubble and the LiveArea: T1 |
 
 ## Not covered here
 
-The PC tests, run with no Vita:
+The PC tests, run with no Vita. Each runs in a Docker image with g++,
+libpng and Mesa's OpenGL ES 3 (`tests/Dockerfile`), which `tests/docker.sh`
+builds the first time (a minute, from Ubuntu's packages); each builds the
+whole engine with AddressSanitizer and UBSan.
 
 - `tests/datafile/run.sh [ftl.dat]`: the engine's `Datafile`.
   `VanillaDatafile` on small archives, good and broken; `Datafile` over an
@@ -171,3 +199,11 @@ The PC tests, run with no Vita:
 - `tests/platformspecific/run.sh`: the engine's `PlatformSpecific`.
   `VitaPlatform`'s paths on the Vita and after `setBaseDir`, and its
   settings (touch UI, no save transfer, no running FTL).
+- `tests/rendering/run.sh`: the engine's renderer. `PNGImageData` on each
+  kind of PNG (RGBA, RGB, palette with transparency, grey, 16-bit,
+  interlaced) and on broken files; `prepareTextureData` (premultiplied
+  alpha, the padding); then drawing on Mesa's OpenGL ES 3, offscreen, with
+  the shaders as GLSL ES 3.00 and again as 1.00 (the Vita's), checking the
+  pixels: rectangles, lines, ovals, batching, transforms, images (1:1, with
+  alpha, tinted, sub-images, sections, scaled with linear filtering, pie
+  slices), `Datafile.readImage`, and freeing textures.

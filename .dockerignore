@@ -1,4 +1,5 @@
-# vita/Dockerfile takes nothing from this folder: docker needs only that file,
-# not the build folder and the rest
+# vita/Dockerfile and tests/Dockerfile take nothing from this folder: docker
+# needs only those files, not the build folder and the rest
 *
 !vita/Dockerfile
+!tests/Dockerfile

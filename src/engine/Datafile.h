@@ -6,7 +6,6 @@
 // - mods: Datafile's slipstreamMods, which SlipstreamPatcher applies and
 //   PatchedXMLCache caches, and Datafile.loadWithMods, which reads them from
 //   the mods folder. Without mods, Datafile serves the vanilla files.
-// - Datafile.readImage: needs the renderer (TextureLoader, Image).
 // - Datafile.open: an InputStream over read()'s bytes. Callers use read().
 //
 // FTL's ftl.dat is a "PKG" archive, all numbers big-endian:
@@ -27,6 +26,8 @@
 #include <vector>
 
 #include "engine/FTLFile.h"
+#include "engine/rendering/Image.h"
+#include "engine/sys/ResourceContext.h"
 #include "pugixml.hpp"
 
 namespace xftl {
@@ -111,6 +112,7 @@ public:
     // Kotlin: Datafile(vanilla, slipstreamMods). Mods aren't ported yet: this
     // is the Kotlin version with an empty list of mods.
     explicit Datafile(std::shared_ptr<IVanillaDatafile> vanilla);
+    virtual ~Datafile() = default;
 
     IVanillaDatafile &vanilla() const { return *vanilla_; }
 
@@ -122,6 +124,10 @@ public:
 
     // The file as UTF-8 text, with CRLF line endings turned into LF.
     std::string readString(const FTLFile &file);
+
+    // Decodes the file and makes a texture of it (registered in [context]):
+    // needs a GL context. Throws std::runtime_error if it can't be decoded.
+    virtual rendering::Image readImage(sys::ResourceContext &context, const FTLFile &file);
 
     // Throws DatafileException on a parse error. Parsed with pugixml's
     // default options: character references and the five predefined

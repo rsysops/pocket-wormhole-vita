@@ -16,21 +16,47 @@ next. The parent's changes not ported yet are listed by
   * the engine must choose the pools' sizes: vitaGL takes all free memory
     but 16 MB (`vglInitExtended`'s threshold), which leaves the C++ heap only
     what newlib reserved
-* Choose the image decoding (libpng, in the SDK, is the likely one)
 * Reading `ftl.dat` (2026-12-20): `read()` reads the card at 7.4 MB/s, where
   `fread()` gave 2.6 MB/s. The engine's other file reading (saves, the
   profile, the log) must not use `fread()`/`fgets()` on big files either
 * `Datafile` takes 137 ms to open `ftl.dat`, 43 of them for its name maps
   (`checkCase` and the files' list): fine for now, a place to look if the
   start gets slow
+* Loading an image (2026-12-21): FTL's main menu picture (1280×720, a
+  2048×1024 texture) takes 0.7 s from `ftl.dat` to the texture. Not yet
+  split between reading it, libpng, `prepareTextureData` (a byte loop over
+  the 8 MB padded buffer) and the upload. FTL draws hundreds of images:
+  measure each part, then speed it up. Textures of the image's own size
+  (vitaGL takes any size) would cut the memory and the work by up to 4×;
+  the parent's `Texture` has a TODO about that padding
+* The first frame (2026-12-21) takes 1.9 s: 1 s of vitaGL's splash, and
+  about 0.44 s to link each of the two shader programmes (vitaGL translates
+  them to Cg and compiles them in `glLinkProgram`). vitaGL can keep compiled
+  shaders (its `HAVE_SHADER_CACHE` build option), or they could ship
+  compiled
+* vitaGL's GLSL translator crashes in `glLinkProgram` on GLSL ES 3.00
+  (`#version 300 es`, `in`/`out`): `ShaderProgramme` gives it GLSL ES 1.00
+  (2026-12-21). A new shader from the parent must convert with
+  `toGlsl100Shader` (the PC test draws with both)
+* The link (2026-12-21): `vita-elf-create` failed with "segment 1 overlaps"
+  when the code ended within 3 KB of a 64 KB boundary; `CMakeLists.txt`
+  sets `__sce_headroom`, which the SDK's linker script reads
 
 ## Engine, in order
 
 1. Files: `Datafile.kt`, `FTLFile.kt`, `sys/PlatformSpecific.kt` and
-   `MainGame.findFtlDat` are ported (2026-12-20), but for
-   `Datafile.readImage` (step 2) and mods (later)
-2. Drawing: the renderer under `rendering/` on vitaGL, with the four shaders;
-   showing one picture of `ftl.dat` at its size, then scaled to 960×544
+   `MainGame.findFtlDat` are ported (2026-12-20), but for mods (later)
+2. Drawing: the renderer under `rendering/` is ported (2026-12-21) and draws
+   FTL's main menu picture at its size and scaled to 960×544. Left for
+   later steps:
+   * `WindowRenderer`, `Cursor`, `ITooltipProvider`: they need the fonts and
+     the UI (steps 3 and 5)
+   * the stencil (`Utils.drawStenciled`, used by `WindowRenderer`): check
+     that vitaGL's screen has a stencil buffer
+   * how the game's 1280×720 meets the 960×544 screen (step 5): a
+     framebuffer scaled down, as Android does, or `Graphics.scale`
+   * the math package's points (`IPoint`, `Point`, `ConstPoint`, `FPoint`...),
+     used in about 700 places: their C++ design comes before step 3
 3. Text: `SILFontLoader.kt` and the fonts (`FontOverrideData.kt`)
 4. Data: `Blueprints.kt`, the animations, the language files (`Translator.kt`)
 5. The main menu and the hangar (`game/MainGame.java`, `hangar/`)

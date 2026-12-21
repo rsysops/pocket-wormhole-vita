@@ -9,6 +9,7 @@
 #include <unistd.h>
 
 #include "engine/game/MainGame.h"
+#include "engine/rendering/TextureLoader.h"
 
 namespace xftl {
 
@@ -217,6 +218,10 @@ const FTLFile *Datafile::getOrNull(const std::string &name) const {
 
 std::vector<uint8_t> Datafile::read(const FTLFile &file) {
     return vanilla_->read(*sources_.at(file.name));
+}
+
+rendering::Image Datafile::readImage(sys::ResourceContext &context, const FTLFile &file) {
+    return rendering::TextureLoader::loadImage(context, read(file), file.name);
 }
 
 std::string Datafile::readString(const FTLFile &file) {
