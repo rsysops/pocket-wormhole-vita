@@ -26,10 +26,10 @@ The last run each test passed in, filled in after each run (see
 
 | test | last pass | commit | build |
 |---|---|---|---|
-| T1 | 2026-12-21 | 76ddc33-dirty | app |
-| T2 | 2026-12-21 | 76ddc33-dirty | app |
+| T1 | 2026-12-21 | d161dc7-dirty | app |
+| T2 | 2026-12-21 | d161dc7-dirty | app |
 | T3 | 2026-12-21 | 0ef37c1-dirty | app |
-| T4 | 2026-12-21 | 76ddc33-dirty | app |
+| T4 | 2026-12-21 | d161dc7-dirty | app |
 
 ## How to use it
 
@@ -109,17 +109,26 @@ The last run each test passed in, filled in after each run (see
    font: fonts/HL1.font, line spacing 11, top 6, loaded in <ms> ms
    font: fonts/HL2.font, line spacing 12, top 7, loaded in <ms> ms
    font: fonts/JustinFont12Bold.font, line spacing 19, top 12, loaded in <ms> ms
+   text: 5193 English strings in <ms> ms; continue is "Continue..."
+   animations: 315 animations, 47 weapon animations in <ms> ms
+   animation: explosion_big2, 9 frames of 64x64, 0.08 s each, img/effects/explosion_big2.png loaded in <ms> ms
    ```
 
    (`top` is font-data-override.xml's `lineTop`: another number means the
    overrides weren't read. On 2026-12-21: HL1 in 512 ms, as the first font
    makes the first image renderer, which links its shader programme; HL2
-   in 11 ms, JustinFont12Bold in 24 ms.) Top-left, on a dark box, in FTL's fonts:
+   in 11 ms, JustinFont12Bold in 24 ms; the text in 198 ms, the
+   animations in 36 ms and the explosion's sheet in 23 ms. The numbers are
+   the Steam copy's, build 4710954.) Top-left, on a dark box, in FTL's fonts:
    "POCKET WORMHOLE" large (HL2 at twice its size), "MISS RESIST -12" in
    white on dark red outlines (HL2 over HL1, as the game's damage text),
    the version line, and a paragraph wrapped on its words and centred, its
    last character a `?` (a ✓ the font lacks). Under the square, its place
-   (`480, 272` at the start), which follows it.
+   (`480, 272` at the start), which follows it. Under the box, a line of
+   the game's own text in amber, from ftl.dat's English files: `Continue...
+   / Intruders on board / JUMP / More System Power` (a `could not find:`
+   there is a key missing). On the right, at the top, an explosion from
+   ftl.dat's animations (64×64), playing in a loop.
 
    Press △: the whole picture, scaled to 960×540 and smooth (linear
    filtering): "FTL" whole at the top right, "© 2012 Subset Games" at the
@@ -194,6 +203,7 @@ The last run each test passed in, filled in after each run (see
 | `src/engine/sys/PlatformSpecific.*`, `src/engine/game/SaveProfile.h` | `tests/platformspecific/run.sh`, then T1 |
 | `src/engine/game/MainGame.*` | `tests/maingame/run.sh`, `tests/datafile/run.sh`, then T1 and T2 (the amber case too) |
 | `src/engine/math/`, `src/engine/Kotlin.h` | `tests/math/run.sh`, `tests/rendering/run.sh`, `tests/font/run.sh`, then T2 (both views) |
+| `src/engine/Translator.*`, `Animations.*`, `AnimationSpec.h`, `JDOM.h`, `Utils.*`, `app/src/main/assets/resources/assets/lang/` | `tests/data/run.sh` (with `ftl.dat` too), then T2 (the text and the explosion) with the resources on the Vita |
 | `src/engine/SILFontLoader.*`, `FontOverrideData.*`, `Utils.*`, `app/src/main/assets/resources/assets/font-data-override.xml` | `tests/font/run.sh`, then T2 (the text) with the resources on the Vita |
 | `src/engine/rendering/`, `src/engine/math/Matrix3f.h`, `src/slick/`, `src/engine/sys/ResourceContext.*`, `XftlResources.*` | `tests/rendering/run.sh`, then T2 (both views) and T3 |
 | `app/src/main/assets/resources/` (the shaders) | `tests/rendering/run.sh`, then T2 with the new resources on the Vita (see [Before you start](#before-you-start)) |
@@ -227,6 +237,16 @@ whole engine with AddressSanitizer and UBSan.
   `unordered_map`), `Point`'s changes, the float points' `x`, `y` and
   identity equality, `Direction`'s lookups (`fromAngle` at the edges,
   `bestFit`, which gives `DOWN` for 0,0 as Kotlin does) and `Rectangle`.
+- `tests/data/run.sh [ftl.dat]`: the engine's game data, on small files
+  made here: Kotlin's number parsing (`parseInt`, `parseFloat` as Java's),
+  `Utils.parsePosElem`; `Translator` (every English file, the other
+  languages' files, the embedded strings, `\n`, missing keys, `GameText`);
+  `Animations` (sheets, rows counted from the bottom, lengths capped at the
+  sheet, zero-length animations, broken and unknown sheets, a sheet
+  replaced by a later file, boost animations bound across files,
+  `explosion_random`, `fireIndex`, `getSprite`, and each kind of broken
+  file). Given a real `ftl.dat`, it loads its English text and its
+  animations.
 - `tests/font/run.sh`: the engine's fonts, on a small font file the test
   makes (`FONT` and its `TEX` texture): the header, the overrides (the
   parent's font-data-override.xml, and Utils.kt's attribute helpers),

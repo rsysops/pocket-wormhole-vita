@@ -10,6 +10,8 @@
 //   text in FTL's fonts, from ftl.dat, top-left (HL2 twice its size, HL2
 //                    paired with HL1, JustinFont12Bold wrapped), and the
 //                    square's place under it
+//   the game's text (Translator, English) and an explosion (Animations)
+//                    from ftl.dat, under the text and on the right
 //   amber  no ftl.dat               red  ftl.dat can't be read
 // A white square follows the left stick and jumps to a finger. START quits.
 #include <psp2/ctrl.h>
@@ -29,7 +31,10 @@
 #include <vector>
 
 #include "engine/Datafile.h"
+#include "engine/AnimationSpec.h"
+#include "engine/Animations.h"
 #include "engine/SILFontLoader.h"
+#include "engine/Translator.h"
 #include "engine/game/MainGame.h"
 #include "engine/rendering/Graphics.h"
 #include "engine/rendering/Image.h"
@@ -311,6 +316,40 @@ int main() {
         }
     }
     bool fonts = hl1 && hl2 && justin;
+
+    // The game's English text and its animations, from ftl.dat; one
+    // explosion's frames, drawn in a loop
+    std::unique_ptr<xftl::Translator> translator;
+    std::shared_ptr<xftl::AnimationSpec> explosion;
+    std::optional<xftl::rendering::Image> explosionSheet;
+    if (datafile) {
+        try {
+            double start = seconds();
+            translator = std::make_unique<xftl::Translator>(*datafile, "en");
+            logLine("text: %u English strings in %.0f ms; continue is \"%s\"",
+                    unsigned(translator->translations().size()), (seconds() - start) * 1000,
+                    (*translator)["continue"].c_str());
+        } catch (const std::exception &e) {
+            logLine("text: %s", e.what());
+        }
+        try {
+            double start = seconds();
+            xftl::Animations animations(*datafile);
+            logLine("animations: %u animations, %u weapon animations in %.0f ms",
+                    unsigned(animations.animations().size()), unsigned(animations.weaponAnimations().size()),
+                    (seconds() - start) * 1000);
+            explosion = animations["explosion_big2"];
+            start = seconds();
+            explosionSheet = datafile->readImage(resources, (*datafile)[explosion->sheet->sheetPath]);
+            logLine("animation: explosion_big2, %d frames of %dx%d, %.2f s each, %s loaded in %.0f ms",
+                    explosion->length, explosion->sheet->frameWidth, explosion->sheet->frameHeight, explosion->time,
+                    explosion->sheet->sheetPath.c_str(), (seconds() - start) * 1000);
+        } catch (const std::exception &e) {
+            logLine("animations: %s", e.what());
+            explosion = nullptr;
+        }
+    }
+    const double animationStart = seconds();
     const std::string paragraph =
         "This text is wrapped by the engine's wrapString, in FTL's own font, and centred on its lines. "
         "Characters missing from the font become a question mark: \xe2\x9c\x93.";
@@ -390,9 +429,22 @@ int main() {
                                    Colour(0.8f, 0.9f, 1.0f));
                 justin->drawStringCentredVertical(32, 150, 528, justin->lineSpacing(), paragraph, Colour::white);
 
+                if (translator) {
+                    g.colour = Colour(0.0f, 0.0f, 0.0f, 0.65f);
+                    g.fillRect(16, 200, 560, 40);
+                    const xftl::Translator &tr = *translator;
+                    justin->drawString(32, 226, tr["continue"] + "  /  " + tr["intruder_alert"] + "  /  " +
+                                                    tr["button_jump"] + "  /  " + tr["system_power"],
+                                       Colour(1.0f, 0.85f, 0.5f));
+                }
+
                 char where[32];
                 std::snprintf(where, sizeof where, "%.0f, %.0f", x, y);
                 justin->drawStringCentred(x - 60, y + SQUARE / 2 + 18, 120, where, Colour::white);
+            }
+            if (explosion && explosionSheet && explosion->length > 0) {
+                int frame = int((seconds() - animationStart) / explosion->time) % explosion->length;
+                explosion->sheet->getSprite(*explosionSheet, explosion->x + frame, explosion->y).draw(620, 40);
             }
         } catch (const std::exception &e) {
             logLine("draw: %s", e.what());

@@ -68,8 +68,18 @@ next. The parent's changes not ported yet are listed by
      text runs past the width: what it pushed is drawn by the font's next
      draw, wherever that is. Ported as it is (the PC test checks it); worth
      telling the parent
-4. Data: `Blueprints.kt`, the animations, the language files (`Translator.kt`)
-5. The main menu and the hangar (`game/MainGame.java`, `hangar/`)
+4. Data: `Translator.kt` (the language files) and the animations' data
+   (`Animations.kt`, `AnimationSpec.kt`) are ported (2026-12-21); on the
+   Vita, 5193 strings in 0.2 s and 315 animations in 36 ms. Left for
+   later:
+   * `Blueprints.kt`: it builds every blueprint class (weapons, drones,
+     crew, systems, augments, ships: about 2,500 lines using sounds,
+     projectiles and `InGameState`). It comes with the hangar (step 5),
+     which is the first to need it
+   * `FTLAnimation.kt` and the parts of the animations that take an
+     `InGameState` (its image cache, `getImg`)
+5. The main menu and the hangar (`game/MainGame.java`, `hangar/`), with
+   `Blueprints.kt` for the hangar
 6. Input: the touch screen as the parent's `AndroidInput` does, then the
    buttons
 7. Sound: the mixer (`SoftAL`'s job) on `sceAudioOut`, music and effects

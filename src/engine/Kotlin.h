@@ -4,6 +4,7 @@
 
 #include <climits>
 #include <cmath>
+#include <cstdlib>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -139,6 +140,55 @@ inline std::u16string utf16(const std::string &utf8) {
         i += len;
     }
     return out;
+}
+
+// Java's String.trim(): drops the characters up to ' ' at both ends
+inline std::string trim(const std::string &s) {
+    size_t start = 0, end = s.size();
+    while (start < end && (unsigned char)s[start] <= ' ')
+        start++;
+    while (end > start && (unsigned char)s[end - 1] <= ' ')
+        end--;
+    return s.substr(start, end - start);
+}
+
+// String.toInt() (Integer.parseInt): throws std::invalid_argument
+// (NumberFormatException) where toIntOrNull gives null
+inline int parseInt(const std::string &s) {
+    std::optional<int> value = toIntOrNull(s);
+    if (!value)
+        throw std::invalid_argument("For input string: \"" + s + "\"");
+    return *value;
+}
+
+// String.toFloat() (Float.parseFloat): surrounding whitespace, a sign,
+// decimal or hex (with its p exponent), an f/F/d/D suffix, NaN, Infinity.
+// Throws std::invalid_argument (NumberFormatException).
+inline float parseFloat(const std::string &text) {
+    std::string s = trim(text);
+    auto fail = [&]() -> float { throw std::invalid_argument("For input string: \"" + text + "\""); };
+    std::string unsigned_ = (!s.empty() && (s[0] == '+' || s[0] == '-')) ? s.substr(1) : s;
+    bool negative = !s.empty() && s[0] == '-';
+    if (unsigned_ == "NaN")
+        return NAN;
+    if (unsigned_ == "Infinity")
+        return negative ? -INFINITY : INFINITY;
+    // strtof also takes inf, nan and hex without an exponent: Java doesn't
+    if (s.find_first_of("iInN") != std::string::npos)
+        return fail();
+    bool hex = unsigned_.size() > 1 && unsigned_[0] == '0' && (unsigned_[1] == 'x' || unsigned_[1] == 'X');
+    if (hex && s.find_first_of("pP") == std::string::npos)
+        return fail();
+    if (!s.empty() && std::string("fFdD").find(s.back()) != std::string::npos && (hex || s.size() > 1))
+        s.pop_back();
+    if (s.empty() || (unsigned char)s[0] <= ' ')
+        return fail();
+    const char *begin = s.c_str();
+    char *end = nullptr;
+    float value = std::strtof(begin, &end);
+    if (end != begin + s.size())
+        return fail();
+    return value;
 }
 
 } // namespace xftl::kt

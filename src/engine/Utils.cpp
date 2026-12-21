@@ -3,6 +3,7 @@
 
 #include <stdexcept>
 
+#include "engine/JDOM.h"
 #include "engine/Kotlin.h"
 
 namespace xftl {
@@ -19,6 +20,13 @@ int requireAttributeValueInt(const pugi::xml_node &element, const std::string &n
     if (!value)
         throw std::runtime_error("Could not parse attribute " + name + " as int on " + element.name());
     return *value;
+}
+
+math::ConstPoint Utils::parsePosElem(const pugi::xml_node &elem) {
+    jdom::require(elem, "for a position");
+    int x = kt::parseInt(jdom::require(jdom::getAttributeValue(elem, "x"), "attribute x"));
+    int y = kt::parseInt(jdom::require(jdom::getAttributeValue(elem, "y"), "attribute y"));
+    return math::ConstPoint(x, y);
 }
 
 } // namespace xftl
