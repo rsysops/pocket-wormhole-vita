@@ -58,7 +58,22 @@ merge, and what they change in the engine is ported by hand.
   - JDOM's `Document` and `Element` are pugixml's `xml_document` and
     `xml_node` (`third_party/pugixml/`);
   - an `InputStream` over bytes already read isn't ported: callers take the
-    bytes (`Datafile.read`).
+    bytes (`Datafile.read`);
+  - where Kotlin and C++ differ on numbers, `src/engine/Kotlin.h` does it
+    Kotlin's way: `kt::toInt` (`Float.toInt()`: toward zero, NaN is 0,
+    saturating), `kt::roundToInt`, `kt::divide` (by zero throws
+    `std::domain_error`, Kotlin's `ArithmeticException`), `kt::floorDiv`,
+    `kt::PI`;
+  - the points (`src/engine/math/IPoint.h` says it all): `x` and `y` are
+    fields, so `p.x += 2` stays as it is; an `IPoint` parameter is a
+    `const IPoint &`, an `IPoint` result a `ConstPoint` by value, and a
+    stored `IPoint` a `ConstPoint` copy unless the Kotlin code needs to see
+    the point change; `==` calls the left side's `equals()`, as Kotlin;
+    `const` (a keyword) is `constPoint()`; an `FPoint`'s floats are read
+    with `xf()`, `yf()` and set with `MutFPoint`'s `setXf()`, `setYf()`
+    (Kotlin's `p.xf += d` is `p.setXf(p.xf() + d)`); a Kotlin `enum`
+    (`Direction`) is a class of static objects, compared by address, and a
+    nullable one a pointer (`Direction::fromPoint`).
 - **`UPSTREAM_PORTED`** holds the last parent commit the C++ code has
   caught up with: everything up to it is ported, or listed in
   [docs/TODO.md](TODO.md).
@@ -130,13 +145,21 @@ One row per ported file. The parent's path comes first, in backquotes, and
 | `app/src/main/java/xyz/znix/xftl/FTLFile.kt` | `src/engine/FTLFile.h` | all | |
 | `app/src/main/java/xyz/znix/xftl/game/MainGame.java` | `src/engine/game/MainGame.h`, `.cpp` | `findFtlDat` only | without the Java system property `xftl.datafile-path` (the `XFTL_DATAFILE` variable stays). The Vita's side of `MainActivity` (ftl-path.txt pointed at `ux0:data/pocketwormhole/ftl.dat`) is in `src/vita/main.cpp` |
 | `app/src/main/java/xyz/znix/xftl/game/SaveProfile.kt` | `src/engine/game/SaveProfile.h` | `PROFILE_NAME` only | |
-| `app/src/main/java/xyz/znix/xftl/math/Matrix3f.kt` | `src/engine/math/Matrix3f.h` | all | the other math classes (points) aren't ported yet |
+| `app/src/main/java/xyz/znix/xftl/math/ConstFPoint.kt` | `src/engine/math/ConstFPoint.h`, `FPoint.cpp` | all | |
+| `app/src/main/java/xyz/znix/xftl/math/ConstPoint.kt` | `src/engine/math/ConstPoint.h` | all | `std::hash` for `unordered_set` and `unordered_map` |
+| `app/src/main/java/xyz/znix/xftl/math/Direction.kt` | `src/engine/math/Direction.h`, `.cpp` | all | static objects, compared by address; `fromPoint` gives a pointer (`nullptr` for none) |
+| `app/src/main/java/xyz/znix/xftl/math/FPoint.kt` | `src/engine/math/FPoint.h`, `.cpp` | all | the floats are read with `xf()`, `yf()`; `x`, `y` follow them |
+| `app/src/main/java/xyz/znix/xftl/math/IPoint.kt` | `src/engine/math/IPoint.h`, `.cpp` | all | `const` is `constPoint()`; `divideTruncate` gives a `ConstPoint` |
+| `app/src/main/java/xyz/znix/xftl/math/Matrix3f.kt` | `src/engine/math/Matrix3f.h` | all | |
+| `app/src/main/java/xyz/znix/xftl/math/MutFPoint.kt` | `src/engine/math/MutFPoint.h` | all | `xf =` and `yf =` are `setXf()`, `setYf()` |
+| `app/src/main/java/xyz/znix/xftl/math/Point.kt` | `src/engine/math/Point.h` | all | |
+| `app/src/main/java/xyz/znix/xftl/math/Rectangle.kt` | `src/engine/math/Rectangle.h` | all | keeps copies of its points |
 | `app/src/main/java/xyz/znix/xftl/rendering/BulkColourRenderer.kt` | `src/engine/rendering/BulkColourRenderer.h`, `.cpp` | all | |
 | `app/src/main/java/xyz/znix/xftl/rendering/BulkImageRenderer.kt` | `src/engine/rendering/BulkImageRenderer.h`, `.cpp` | all | |
 | `app/src/main/java/xyz/znix/xftl/rendering/BulkRenderer.kt` | `src/engine/rendering/BulkRenderer.h`, `.cpp` | all | `std::vector`s for the vertices and indices (no `checkSize`) |
 | `app/src/main/java/xyz/znix/xftl/rendering/Colour.kt` | `src/engine/rendering/Colour.h`, `.cpp` | all | a value: copied where Kotlin shares the object |
 | `app/src/main/java/xyz/znix/xftl/rendering/Graphics.kt` | `src/engine/rendering/Graphics.h`, `.cpp` | all | `tooltip` is a pointer to a declared, not yet ported, `ITooltipProvider` |
-| `app/src/main/java/xyz/znix/xftl/rendering/Image.kt` | `src/engine/rendering/Image.h`, `.cpp` | all but `imageSize`, `draw(IPoint)` | those need the points |
+| `app/src/main/java/xyz/znix/xftl/rendering/Image.kt` | `src/engine/rendering/Image.h`, `.cpp` | all | |
 | `app/src/main/java/xyz/znix/xftl/rendering/Renderable.kt` | `src/engine/rendering/Renderable.h` | all | |
 | `app/src/main/java/xyz/znix/xftl/rendering/ShaderProgramme.kt` | `src/engine/rendering/ShaderProgramme.h`, `.cpp` | all | on the Vita, the shaders become GLSL ES 1.00 (`toGlsl100Shader`): vitaGL crashes linking the ES 3.00 ones; compile and link errors carry the shader's log |
 | `app/src/main/java/xyz/znix/xftl/rendering/Texture.kt` | `src/engine/rendering/Texture.h`, `.cpp` | all | |

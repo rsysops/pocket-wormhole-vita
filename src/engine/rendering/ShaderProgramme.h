@@ -13,6 +13,7 @@
 
 #include <string>
 
+#include "engine/math/Point.h"
 #include "engine/rendering/GL.h"
 
 namespace xftl::rendering {
@@ -56,17 +57,11 @@ public:
     // renderers' onContextRecreated).
     static bool USE_GLSL_100;
 
-    // A Point(1, 1) in Kotlin (the math package's points aren't ported yet)
-    struct ScreenSize {
-        int x = 1;
-        int y = 1;
-    };
-
     /**
      * This must be set by SlickGame, and is used to transform
      * the coordinates into pixel-space correctly.
      */
-    static ScreenSize SHADER_SCREEN_SIZE;
+    static math::Point SHADER_SCREEN_SIZE;
 
 private:
     GLuint createShader(const std::string &path, GLenum type);

@@ -174,7 +174,8 @@ The last run each test passed in, filled in after each run (see
 | `src/engine/Datafile.*`, `third_party/pugixml/` | `tests/datafile/run.sh` (with `ftl.dat` too), then T2 |
 | `src/engine/sys/PlatformSpecific.*`, `src/engine/game/SaveProfile.h` | `tests/platformspecific/run.sh`, then T1 |
 | `src/engine/game/MainGame.*` | `tests/maingame/run.sh`, `tests/datafile/run.sh`, then T1 and T2 (the amber case too) |
-| `src/engine/rendering/`, `src/engine/math/`, `src/slick/`, `src/engine/sys/ResourceContext.*`, `XftlResources.*` | `tests/rendering/run.sh`, then T2 (both views) and T3 |
+| `src/engine/math/`, `src/engine/Kotlin.h` | `tests/math/run.sh`, `tests/rendering/run.sh`, then T2 (both views) |
+| `src/engine/rendering/`, `src/engine/math/Matrix3f.h`, `src/slick/`, `src/engine/sys/ResourceContext.*`, `XftlResources.*` | `tests/rendering/run.sh`, then T2 (both views) and T3 |
 | `app/src/main/assets/resources/` (the shaders) | `tests/rendering/run.sh`, then T2 with the new resources on the Vita (see [Before you start](#before-you-start)) |
 | `src/vita/main.cpp`, `CMakeLists.txt`, `vita/` | T1 to T4 |
 | `vita/sce_sys/` (pictures, LiveArea) | install the vpk again, and look at the bubble and the LiveArea: T1 |
@@ -199,6 +200,13 @@ whole engine with AddressSanitizer and UBSan.
 - `tests/platformspecific/run.sh`: the engine's `PlatformSpecific`.
   `VitaPlatform`'s paths on the Vita and after `setBaseDir`, and its
   settings (touch UI, no save transfer, no running FTL).
+- `tests/math/run.sh`: the engine's points, against what the parent's
+  Kotlin gives: `Kotlin.h`'s conversions (rounding, truncation, NaN,
+  saturation, division by zero, `floorDiv`), `IPoint`'s arithmetic,
+  equality and hashes across the point types (and in `unordered_set` and
+  `unordered_map`), `Point`'s changes, the float points' `x`, `y` and
+  identity equality, `Direction`'s lookups (`fromAngle` at the edges,
+  `bestFit`, which gives `DOWN` for 0,0 as Kotlin does) and `Rectangle`.
 - `tests/rendering/run.sh`: the engine's renderer. `PNGImageData` on each
   kind of PNG (RGBA, RGB, palette with transparency, grey, 16-bit,
   interlaced) and on broken files; `prepareTextureData` (premultiplied

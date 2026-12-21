@@ -44,6 +44,9 @@ target_include_directories(pugixml PUBLIC third_party/pugixml)
 add_library(engine STATIC
 	src/engine/Datafile.cpp
 	src/engine/game/MainGame.cpp
+	src/engine/math/Direction.cpp
+	src/engine/math/FPoint.cpp
+	src/engine/math/IPoint.cpp
 	src/engine/rendering/BulkColourRenderer.cpp
 	src/engine/rendering/BulkImageRenderer.cpp
 	src/engine/rendering/BulkRenderer.cpp

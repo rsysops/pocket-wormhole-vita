@@ -46,7 +46,7 @@ void BulkRenderer::updateTransformMatrix(GLint uniformLocation) {
     // Also note that positive is up, instead of down, so we have
     // to flip that around.
 
-    const ShaderProgramme::ScreenSize &size = ShaderProgramme::SHADER_SCREEN_SIZE;
+    const math::Point &size = ShaderProgramme::SHADER_SCREEN_SIZE;
 
     const float transformMatData[9] = {
         2.0f / size.x, 0.0f, 0.0f,

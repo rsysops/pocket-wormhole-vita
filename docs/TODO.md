@@ -55,8 +55,8 @@ next. The parent's changes not ported yet are listed by
      that vitaGL's screen has a stencil buffer
    * how the game's 1280×720 meets the 960×544 screen (step 5): a
      framebuffer scaled down, as Android does, or `Graphics.scale`
-   * the math package's points (`IPoint`, `Point`, `ConstPoint`, `FPoint`...),
-     used in about 700 places: their C++ design comes before step 3
+   * the math package's points: ported (`src/engine/math/`), but for
+     `RoomPoint`, which needs `layout/Room` (step 8)
 3. Text: `SILFontLoader.kt` and the fonts (`FontOverrideData.kt`)
 4. Data: `Blueprints.kt`, the animations, the language files (`Translator.kt`)
 5. The main menu and the hangar (`game/MainGame.java`, `hangar/`)

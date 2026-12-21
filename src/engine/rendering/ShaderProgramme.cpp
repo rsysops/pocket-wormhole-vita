@@ -10,7 +10,7 @@
 
 namespace xftl::rendering {
 
-ShaderProgramme::ScreenSize ShaderProgramme::SHADER_SCREEN_SIZE;
+math::Point ShaderProgramme::SHADER_SCREEN_SIZE(1, 1);
 
 #ifdef __vita__
 bool ShaderProgramme::USE_GLSL_100 = true;

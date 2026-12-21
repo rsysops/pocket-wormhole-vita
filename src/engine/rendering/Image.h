@@ -1,13 +1,11 @@
 // Port of app/src/main/java/xyz/znix/xftl/rendering/Image.kt (Image), ported
 // up to the parent's commit in UPSTREAM_PORTED.
-//
-// Not ported yet: imageSize and draw(IPoint, Colour), which need the math
-// package's points.
 #pragma once
 
 #include <memory>
 #include <optional>
 
+#include "engine/math/ConstPoint.h"
 #include "engine/rendering/Colour.h"
 #include "engine/rendering/GL.h"
 #include "engine/rendering/Renderable.h"
@@ -39,7 +37,11 @@ public:
 
     std::shared_ptr<Texture> texture;
 
+    math::ConstPoint imageSize() const { return math::ConstPoint(width, height); }
+
     void draw() { draw(0, 0); }
+
+    void draw(const math::IPoint &pos, const Colour &filter = Colour::white) { draw(pos.x, pos.y, filter); }
 
     void draw(int x, int y, const Colour &filter = Colour::white) { draw(float(x), float(y), filter); }
 
